@@ -18,7 +18,7 @@ credentials) are resolved per request from an `ApiConfiguration` of type
 - Symfony 7
 - API Platform 4, at least 4.3.18 (earlier releases do not enforce `security` on MCP tools)
 - `dmstr/api-configuration-bundle` `^0.9` (and `doctrine/orm` `^3`)
-- `dmstr/api-platform-utils-bundle` `^0.8` (marks the [custom actions](#custom-actions-in-the-hydra-documentation) in the Hydra documentation)
+- `dmstr/api-platform-utils-bundle` `^0.11` (marks the [custom actions](#custom-actions-in-the-hydra-documentation) in the Hydra documentation)
 - A permission voter in the application that maps the `flowable:*` [permissions](#security) to its roles
 - A reachable Flowable REST engine (`flowable-rest`)
 - `ext-pcntl` — only for `flowable:external-worker:run` as a long-lived process,
@@ -122,7 +122,7 @@ All resources are served under `/api/flowable/*`:
 
 ### Custom actions in the Hydra documentation
 
-The operations that are actions rather than CRUD carry the marker `extraProperties: ['custom_action' => true]`: `POST /decisions/execute`, `POST /deployments/upload`, `POST /dmn_deployments/upload`, `POST /event_deployments/upload`, `POST /event_instances`, `POST /executions/{id}/trigger`, `POST /external_worker_jobs/acquire`, `POST /external_worker_jobs/{id}/{complete,fail,bpmnError,unacquire}`, `POST /process_definitions/{id}/start`, `POST /tasks/{id}/complete` and `GET /jobs/{id}/stacktrace`, 14 operations in all. The marker changes nothing about how an operation behaves; it is read by `dmstr/api-platform-utils-bundle`, which lists each marked operation in the static Hydra documentation (`/api/docs.jsonld`) as a custom action: `@type` contains `schema:Action`, `hydra:title` is the operation name (e.g. `flow_task_complete`, `flow_external_worker_job_bpmnError`), and the URL is in `@id` for a path without placeholder (`/api/flowable/decisions/execute`) or in `hydra:uriTemplate` for a path with `{id}` (`/api/flowable/tasks/{id}/complete`). API Platform lists the POST actions under the entrypoint property of their resource and the stacktrace GET under its class. A client, such as an admin UI building an actions menu, can thus tell the actions from CRUD without hard-coding paths.
+The operations that are actions rather than CRUD carry the marker `extraProperties: ['custom_action' => true]`: `POST /decisions/execute`, `POST /deployments/upload`, `POST /dmn_deployments/upload`, `POST /event_deployments/upload`, `POST /event_instances`, `POST /executions/{id}/trigger`, `POST /external_worker_jobs/acquire`, `POST /external_worker_jobs/{id}/{complete,fail,bpmnError,unacquire}`, `POST /process_definitions/{id}/start`, `POST /tasks/{id}/complete` and `GET /jobs/{id}/stacktrace`, 14 operations in all. The marker changes nothing about how an operation behaves; it is read by `dmstr/api-platform-utils-bundle`, which lists each marked operation in the Hydra documentation (`/api/docs.jsonld`), for callers holding its permission (see [Security](#security)), as a custom action: `@type` contains `schema:Action`, `hydra:title` is the operation name (e.g. `flow_task_complete`, `flow_external_worker_job_bpmnError`), and the URL is in `@id` for a path without placeholder (`/api/flowable/decisions/execute`) or in `hydra:uriTemplate` for a path with `{id}` (`/api/flowable/tasks/{id}/complete`). API Platform lists the POST actions under the entrypoint property of their resource and the stacktrace GET under its class. A client, such as an admin UI building an actions menu, can thus tell the actions from CRUD without hard-coding paths.
 
 Not marked, on purpose: the two `input_schema` GETs (they read a schema for a form, they do not act), `POST /process_instances` (it creates a resource, so API Platform's own `schema:CreateAction` fits), every other CRUD operation including the `DELETE`s, and the MCP tools, which the marker does not concern. Utils 0.7 and older classified actions by path depth instead of the marker; compared with that, the `input_schema` GETs are no longer listed as actions and `POST /event_instances` is listed for the first time. `tests/Metadata/CustomActionMarkerTest.php` and `tests/Http/CustomActionHydraDocumentationTest.php` pin the set.
 
@@ -494,6 +494,8 @@ The constants are in `Dmstr\Flowable\Security\FlowablePermissions` (`all()` retu
 
 The MCP switches `dmstr_flowable.mcp.read` / `mcp.write` / `mcp.deploy` are independent of the permissions: a tool needs its switch and its permission.
 
+The permissions also decide what a caller sees in the discovery documents. The discovery filter of api-platform-utils-bundle 0.11, on by default, lists an operation of the bundle in the OpenAPI document, the Hydra documentation (`/api/docs.jsonld`) and the entrypoint (`/api`) only for a caller holding its permission (and allowed by the application's `access_control` rule for its path), so these documents are per caller and are read after login. The filter requires `api_platform.serializer.hydra_prefix: true` in the application; without it `/api/docs.jsonld` has no classes. `dmstr_api_platform_utils.discovery.filter_operations_by_security: false` turns the filter off.
+
 The acting user is taken from the authenticated identity (JWT `sub`) and propagated to Flowable, see [`docs/tenant-and-user.md`](docs/tenant-and-user.md).
 
 ### Migrating from 0.10
@@ -566,3 +568,4 @@ Without Docker, `composer install && vendor/bin/phpunit` works on any PHP 8.5 se
 <!-- - revised 2026-11-26 (custom_action marker, requirements) -->
 <!-- - revised 2026-11-27 (worker stop unacquires the rest of a batch) -->
 <!-- - revised 2026-11-28 (getUpstreamStatus() in the errors section) -->
+<!-- - revised 2026-12-02 (0.18.0: api-platform-utils-bundle ^0.11, discovery filter in Security, custom actions per caller) -->

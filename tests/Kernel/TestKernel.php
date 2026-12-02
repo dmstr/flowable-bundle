@@ -69,7 +69,9 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  *   - `external_worker_handlers`: classes registered as plain services
  *     (autowired and autoconfigured like an application's, no tag, no
  *     attribute), and the public alias {@see self::WORKER_HANDLER_REGISTRY}
- *     of the handler registry, so a test can read the topics it collected.
+ *     of the handler registry, so a test can read the topics it collected;
+ *   - `hydra_prefix`: API Platform's `serializer.hydra_prefix` (not set
+ *     otherwise, so the Hydra keys carry no `hydra:` prefix).
  *   A kernel with options gets its own environment name, the given one plus
  *   a hash of the options, so every configuration compiles its own
  *   container in its own cache directory.
@@ -106,7 +108,7 @@ final class TestKernel extends Kernel
     /** Public alias of the handler registry, set by the `external_worker_handlers` option */
     public const string WORKER_HANDLER_REGISTRY = 'test.flowable.external_worker_handler_registry';
 
-    private const array OPTIONS = ['mcp', 'parameters', 'use_symfony_listeners', 'api_platform_mcp', 'mcp_fixtures', 'external_worker_handlers'];
+    private const array OPTIONS = ['mcp', 'parameters', 'use_symfony_listeners', 'api_platform_mcp', 'mcp_fixtures', 'external_worker_handlers', 'hydra_prefix'];
 
     /** The environment given to the constructor, without the options hash */
     private readonly string $variantOf;
@@ -115,7 +117,7 @@ final class TestKernel extends Kernel
     private static array $clearedNonDebugDirs = [];
 
     /**
-     * @param array{mcp?: array<string, mixed>, parameters?: array<string, mixed>, use_symfony_listeners?: bool, api_platform_mcp?: bool, mcp_fixtures?: bool, external_worker_handlers?: list<class-string>} $options
+     * @param array{mcp?: array<string, mixed>, parameters?: array<string, mixed>, use_symfony_listeners?: bool, api_platform_mcp?: bool, mcp_fixtures?: bool, external_worker_handlers?: list<class-string>, hydra_prefix?: bool} $options
      *        see the class docblock; [] is the plain kernel of the environment
      */
     public function __construct(string $environment, bool $debug, private readonly array $options = [])
@@ -266,6 +268,9 @@ final class TestKernel extends Kernel
         if (\array_key_exists('use_symfony_listeners', $this->options)) {
             $apiPlatform['use_symfony_listeners'] = $this->options['use_symfony_listeners'];
         }
+        if (\array_key_exists('hydra_prefix', $this->options)) {
+            $apiPlatform['serializer'] = ['hydra_prefix' => $this->options['hydra_prefix']];
+        }
         $container->extension('api_platform', $apiPlatform);
 
         $container->extension('dmstr_api_platform_utils', [
@@ -346,3 +351,4 @@ final class TestKernel extends Kernel
 // - revised 2026-11-26 (own, freshly emptied cache directory for a non-debug kernel)
 // - revised 2026-11-26 (options api_platform_mcp and mcp_fixtures)
 // - revised 2026-11-27 (option external_worker_handlers with a public registry alias)
+// - revised 2026-12-02 (option hydra_prefix)

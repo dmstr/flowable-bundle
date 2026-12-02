@@ -126,6 +126,7 @@ The approved instance is no longer in the runtime:
 
 1. The `complete` operation carries the OpenAPI extension
    `x-input-schema-url: /api/flowable/tasks/{id}/input_schema`.
+   The OpenAPI document is per caller (it lists only the operations the caller's permissions allow), so the admin UI reads it after login.
 2. The admin UI, on opening the **Complete** dialog, fetches that URL (with the
    concrete task id) and renders the returned JSON-Schema instead of the static
    request body.
@@ -162,3 +163,4 @@ are produced by the on-the-fly converter (no deployment `.schema.json`).
     --acting-user <za7-user-uuid> \
     --input '{"variables":{"vacationApproved":"true"}}'
   ```
+<!-- - revised 2026-12-02 (0.18.0: OpenAPI document per caller, read after login) -->

@@ -4,6 +4,21 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
+## [0.18.0] - 2026-12-02
+
+Requires `dmstr/api-platform-utils-bundle` 0.11, which brings a per-caller discovery filter that is on by default. The bundle's own code, its operations, their security expressions and the MCP tools are unchanged and behave as in 0.17.0. It is a minor rather than a patch because the raised constraint brings the filter, which changes what callers see in the discovery documents and requires a configuration change in the application; a consumer on `^0.17.0` does not get it unasked.
+
+### Changed
+
+- **Requires `dmstr/api-platform-utils-bundle` `^0.11.0`**, replacing `^0.8.0`. Applications on api-platform-utils-bundle 0.8 to 0.10 stay on flowable-bundle 0.17.0.
+- **Discovery filter, on by default.** With utils 0.11 an operation of the bundle appears in the OpenAPI document, the Hydra documentation `/api/docs.jsonld` and the entrypoint `/api` (with its JSON-LD context `/api/contexts/Entrypoint`) only for a caller whom both its `security` expression and the application's `access_control` rule for its path and method allow. Every operation of the bundle checks a plain `is_granted('flowable:<permission>')`, so a caller sees the operations whose permission it holds: a caller with `flowable:read` only sees the flowable classes it may read, but none of the 14 custom actions. The documents are therefore per caller, and a client that reads them, for example for the input schemas, must read them after login. Calling an operation is unchanged; the filter only decides what the documents list.
+- **The application must set `api_platform.serializer.hydra_prefix: true`.** The filter reads the Hydra documentation by its `hydra:` keys. Without the prefix (API Platform's default) `/api/docs.jsonld` is answered with a document without classes, so clients lose the Hydra documentation, the bundle's custom actions included.
+- **Turning the filter off:** `dmstr_api_platform_utils.discovery.filter_operations_by_security: false` restores API Platform's documents. The switch decides at container build time which services are registered, so it takes only a literal `true` or `false`. See "Security" and "Custom actions in the Hydra documentation" in the README.
+
+### Development
+
+- `tests/Http/CustomActionHydraDocumentationTest.php` reads the Hydra documentation with `hydra_prefix: true` (new test kernel option `hydra_prefix`) and as a caller holding the flowable permissions, and still proves that exactly the 14 marked operations are custom actions. A new negative test proves that a caller without the action permissions (only `flowable:read`) sees no marked custom action, while the document still shows the flowable classes it may read.
+
 ## [0.17.0] - 2026-11-28
 
 Offers PHP consumers the HTTP status the engine answered with, which the generic messages of 0.14.0 no longer carry ([#39](https://github.com/dmstr/flowable-bundle/issues/39)). The release adds public API and changes no observable behaviour: HTTP responses, MCP errors, CLI output, log and audit entries are as in 0.16.0. It is a minor rather than a patch because it adds public API, which a consumer can then require with `^0.17.0`.
@@ -286,3 +301,4 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 <!-- - revised 2026-11-26 (0.15.0) -->
 <!-- - revised 2026-11-27 (0.16.0) -->
 <!-- - revised 2026-11-28 (release 0.17.0) -->
+<!-- - revised 2026-12-02 (release 0.18.0) -->
