@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Dmstr\Flowable\Tests\Http;
 
 use Dmstr\Flowable\Tests\Kernel\TestKernel;
+use Dmstr\Flowable\Tests\Kernel\TestPermissionVoter;
 
 /**
  * Pins which operations of this bundle the Hydra documentation
@@ -26,10 +27,27 @@ use Dmstr\Flowable\Tests\Kernel\TestKernel;
  * Only actions below the flowable prefix are compared; other bundles in the
  * kernel (api-configuration marks its own `/api/admin/...` actions) are not
  * pinned here.
+ *
+ * The document is read with the `hydra:` prefix on the Hydra keys (kernel
+ * option `hydra_prefix`) and as a caller holding every flowable permission
+ * (`ROLE_FLOWABLE_ADMIN`, see {@see TestPermissionVoter}): from
+ * api-platform-utils-bundle 0.11 on, its discovery filter shows an operation
+ * only to a caller who holds the permission of its security expression, and
+ * it needs the prefix (without it the filtered document has no classes).
+ * So the statement pinned here, all marked operations and nothing else, is
+ * made for a caller who may see every operation of the bundle.
  */
 final class CustomActionHydraDocumentationTest extends ApiTestCase
 {
     private const string DOCS = TestKernel::API_PREFIX . '/docs.jsonld';
+
+    /** Grants every permission of {@see TestPermissionVoter::ALL} */
+    private const array ROLES = ['ROLE_FLOWABLE_ADMIN'];
+
+    protected static function kernelOptions(): array
+    {
+        return ['hydra_prefix' => true];
+    }
 
     /**
      * hydra:title (operation name), method, URL carrier, path below the
@@ -66,7 +84,7 @@ final class CustomActionHydraDocumentationTest extends ApiTestCase
             $carrier = isset($action['hydra:uriTemplate']) ? 'hydra:uriTemplate' : '@id';
             $actual[] = self::describe(
                 (string) ($action['hydra:title'] ?? '(no hydra:title)'),
-                (string) ($action['method'] ?? '(no method)'),
+                (string) ($action['hydra:method'] ?? '(no hydra:method)'),
                 $carrier,
                 (string) ($action[$carrier] ?? '(no URL)'),
             );
@@ -126,7 +144,7 @@ final class CustomActionHydraDocumentationTest extends ApiTestCase
     }
 
     /**
-     * Every operation node of the Hydra documentation: the `supportedOperation`
+     * Every operation node of the Hydra documentation: the `hydra:supportedOperation`
      * of each class and of each property of a class (the entrypoint lists a
      * resource's collection and POST operations on its property).
      *
@@ -134,15 +152,15 @@ final class CustomActionHydraDocumentationTest extends ApiTestCase
      */
     private function operations(): array
     {
-        $response = $this->requestAs('GET', self::DOCS, []);
+        $response = $this->requestAs('GET', self::DOCS, self::ROLES);
         self::assertSame(200, $response->getStatusCode(), (string) $response->getContent());
 
         $operations = [];
-        foreach (self::json($response)['supportedClass'] ?? [] as $class) {
-            array_push($operations, ...self::nodes($class['supportedOperation'] ?? []));
-            foreach ($class['supportedProperty'] ?? [] as $property) {
-                if (\is_array($property['property'] ?? null)) {
-                    array_push($operations, ...self::nodes($property['property']['supportedOperation'] ?? []));
+        foreach (self::json($response)['hydra:supportedClass'] ?? [] as $class) {
+            array_push($operations, ...self::nodes($class['hydra:supportedOperation'] ?? []));
+            foreach ($class['hydra:supportedProperty'] ?? [] as $property) {
+                if (\is_array($property['hydra:property'] ?? null)) {
+                    array_push($operations, ...self::nodes($property['hydra:property']['hydra:supportedOperation'] ?? []));
                 }
             }
         }
@@ -167,3 +185,4 @@ final class CustomActionHydraDocumentationTest extends ApiTestCase
         return \sprintf('%s: %s %s=%s', $title, $method, $carrier, $url);
     }
 }
+// - revised 2026-12-02 (read the document with the hydra: prefix and as a caller with all flowable permissions)
