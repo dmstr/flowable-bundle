@@ -4,6 +4,25 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
+## [0.19.0] - 2026-12-07
+
+Adds the client calls that change a running process instance: migrate it to another process definition, write and delete its variables, update a task ([#41](https://github.com/dmstr/flowable-bundle/issues/41)). Consumers no longer need a second HTTP client next to the bundle for this. The release adds public API to `FlowableClientInterface` and changes no existing behaviour; it is a minor because implementations of the interface outside this bundle have to add the new methods.
+
+### Added
+
+- **`FlowableClientInterface::validateProcessInstanceMigration(string $processInstanceId, array $document): list<string>`** (`POST runtime/process-instances/{id}/validate-migration`). Returns the engine's validation messages as strings; an empty list means the instance can be migrated. An answer with `valid: false` and no message yields one generic message, so it never reads as success. Read-only, so a dry run may call it.
+- **`migrateProcessInstance(string $processInstanceId, array $document): void`** (`POST runtime/process-instances/{id}/migrate`). The engine's migration document (`toProcessDefinitionId`, `activityMappings`, `processInstanceVariables`, ...) is passed through unchanged; the client adds no script. Both migration calls get longer timeouts than the other calls (10 s inactivity, 60 s total for validate, 120 s for migrate), since the engine needs seconds on an instance with a large history.
+- **`setProcessInstanceVariables(string $processInstanceId, array $variables): void`** (`PUT runtime/process-instances/{id}/variables`, creates or updates). Takes `list<array{name: string, type?: string, value: mixed}>` and sends the `type` when given. This matters after a migration: verified against `flowable-rest` 8.0.0, a variable in `processInstanceVariables` keeps only the types JSON carries, a date becomes a `string` and an array becomes `serializable`. Writing it afterwards with `type: date` or `type: json` keeps it intact. An empty list sends nothing; an entry without a name or with a non-string type is rejected before sending (`\InvalidArgumentException`).
+- **`deleteProcessInstanceVariable(string $processInstanceId, string $name): void`** (`DELETE runtime/process-instances/{id}/variables/{name}`). The name travels as one encoded path segment; an empty name, `/`, `.` and `..` are rejected before sending. A missing variable is the engine's 404, as for every other call.
+- **`updateTask(string $taskId, array $payload): void`** (`PUT runtime/tasks/{id}`), e.g. `['assignee' => 'jane']`; only the given properties change.
+
+All five follow the id rule for engine paths and the error mapping of the other calls (404, 422, 502 and 504 with a logged correlation id). No HTTP operation, MCP tool or permission is added: the calls are for PHP consumers such as a migration runner.
+
+### Development
+
+- `tests/Client/FlowableClientInstanceChangeTest.php` pins method, path, body and timeouts of the five calls, the typed variable write, the rejected inputs and the error mapping. `FlowableClientIdRuleTest` and `FlowableClientPathPrefixTest` list the new methods.
+- Not covered: a live-engine round trip (rename an activity, migrate, check that task id and assignee survive; typed write after a migration). The suite runs without an engine; the behaviour was verified against `flowable-rest` 8.0.0 in a consuming application.
+
 ## [0.18.0] - 2026-12-02
 
 Requires `dmstr/api-platform-utils-bundle` 0.11, which brings a per-caller discovery filter that is on by default. The bundle's own code, its operations, their security expressions and the MCP tools are unchanged and behave as in 0.17.0. It is a minor rather than a patch because the raised constraint brings the filter, which changes what callers see in the discovery documents and requires a configuration change in the application; a consumer on `^0.17.0` does not get it unasked.
@@ -282,6 +301,8 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 
 - `symfony/yaml` is required; `symfony/mcp-bundle` and `mcp/sdk` are suggested.
 
+[0.19.0]: https://github.com/dmstr/flowable-bundle/compare/0.18.0...0.19.0
+[0.18.0]: https://github.com/dmstr/flowable-bundle/compare/0.17.0...0.18.0
 [0.17.0]: https://github.com/dmstr/flowable-bundle/compare/0.16.0...0.17.0
 [0.16.0]: https://github.com/dmstr/flowable-bundle/compare/0.15.0...0.16.0
 [0.15.0]: https://github.com/dmstr/flowable-bundle/compare/0.14.0...0.15.0
