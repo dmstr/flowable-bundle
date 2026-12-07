@@ -302,6 +302,35 @@ saved state. A missing variable leaves the field without a `default` and keeps
 the keyword visible for debugging. Details:
 [docs/task-form-prefill.md](docs/task-form-prefill.md).
 
+### Changing running instances (PHP client)
+
+`FlowableClientInterface` offers PHP consumers the calls to change a running process instance. They have no HTTP operation and no MCP tool.
+
+| Method | Engine endpoint |
+|---|---|
+| `validateProcessInstanceMigration($processInstanceId, $document)` | `POST runtime/process-instances/{id}/validate-migration` |
+| `migrateProcessInstance($processInstanceId, $document)` | `POST runtime/process-instances/{id}/migrate` |
+| `setProcessInstanceVariables($processInstanceId, $variables)` | `PUT runtime/process-instances/{id}/variables` |
+| `deleteProcessInstanceVariable($processInstanceId, $name)` | `DELETE runtime/process-instances/{id}/variables/{name}` |
+| `updateTask($taskId, $payload)` | `PUT runtime/tasks/{id}` |
+
+```php
+$document = [
+    'toProcessDefinitionId' => 'order:2:42',
+    'activityMappings' => [['fromActivityId' => 'review', 'toActivityId' => 'review_backoffice']],
+];
+
+if ($client->validateProcessInstanceMigration($id, $document) === []) {
+    $client->migrateProcessInstance($id, $document);
+    // types JSON does not carry are lost in processInstanceVariables: write them typed
+    $client->setProcessInstanceVariables($id, [
+        ['name' => 'dueOn', 'type' => 'date', 'value' => '2026-12-07T00:00:00.000+0000'],
+    ]);
+}
+```
+
+The migration document is the engine's and is passed through unchanged; the client never adds a `preUpgradeScript`. Validation is read-only. The migration calls use longer timeouts than the other calls.
+
 ## MCP tools
 
 The bundle declares 14 [MCP](https://modelcontextprotocol.io/) tools as API Platform `McpTool` entries on its resources. API Platform serves them when its MCP support is installed and enabled; the packages are suggested, not required:

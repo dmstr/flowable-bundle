@@ -46,6 +46,7 @@ final class FlowableClientIdRuleTest extends TestCase
             'completeTask' => static fn (FlowableClient $c, string $id) => $c->completeTask($id, []),
             'findExecution' => static fn (FlowableClient $c, string $id) => $c->findExecution($id),
             'triggerExecution' => static fn (FlowableClient $c, string $id) => $c->triggerExecution($id, []),
+            'updateTask' => static fn (FlowableClient $c, string $id) => $c->updateTask($id, ['assignee' => 'jane']),
             'getTaskVariables' => static fn (FlowableClient $c, string $id) => $c->getTaskVariables($id),
             'listDeploymentResources' => static fn (FlowableClient $c, string $id) => $c->listDeploymentResources($id),
             'getDeploymentResource' => static fn (FlowableClient $c, string $id) => $c->getDeploymentResource($id, 'a.bpmn'),

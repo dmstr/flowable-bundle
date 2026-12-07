@@ -35,6 +35,13 @@ final class FlowableClient implements FlowableClientInterface
     /** Characters of the engine message and body kept in the log entry */
     private const int LOG_EXCERPT_LENGTH = 2000;
 
+    /**
+     * Timeouts of the migration calls, longer than the defaults: on an
+     * instance with a large history the engine needs seconds.
+     */
+    private const array MIGRATION_VALIDATE_TIMEOUTS = ['timeout' => 10.0, 'max_duration' => 60.0];
+    private const array MIGRATION_TIMEOUTS = ['timeout' => 10.0, 'max_duration' => 120.0];
+
     private readonly HttpClientInterface $http;
     private readonly string $baseUrl;
 
@@ -148,6 +155,86 @@ final class FlowableClient implements FlowableClientInterface
     public function deleteProcessInstance(string $id): void
     {
         $this->request('DELETE', '/service/runtime/process-instances/'.self::idSegment($id));
+    }
+
+    public function validateProcessInstanceMigration(string $processInstanceId, array $document): array
+    {
+        $result = $this->decode($this->request(
+            'POST',
+            '/service/runtime/process-instances/'.self::idSegment($processInstanceId).'/validate-migration',
+            [],
+            $document,
+            self::MIGRATION_VALIDATE_TIMEOUTS,
+        ));
+
+        $messages = [];
+        foreach ((array) ($result['validationMessages'] ?? []) as $message) {
+            $messages[] = \is_string($message)
+                ? $message
+                : (string) json_encode($message, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
+        }
+        // An empty list must mean "can be migrated"; a bare valid=false
+        // without a message must not read as success.
+        if ($messages === [] && ($result['valid'] ?? true) === false) {
+            $messages[] = 'The engine reports the migration as invalid without a message.';
+        }
+
+        return $messages;
+    }
+
+    public function migrateProcessInstance(string $processInstanceId, array $document): void
+    {
+        $this->request(
+            'POST',
+            '/service/runtime/process-instances/'.self::idSegment($processInstanceId).'/migrate',
+            [],
+            $document,
+            self::MIGRATION_TIMEOUTS,
+        );
+    }
+
+    public function setProcessInstanceVariables(string $processInstanceId, array $variables): void
+    {
+        if ($variables === []) {
+            return;
+        }
+
+        $body = [];
+        foreach ($variables as $variable) {
+            if (!\is_array($variable) || !\is_string($variable['name'] ?? null) || $variable['name'] === '') {
+                throw new \InvalidArgumentException('Every process variable needs a non-empty string "name".');
+            }
+            if (\array_key_exists('type', $variable) && !\is_string($variable['type'])) {
+                throw new \InvalidArgumentException(sprintf('The "type" of process variable "%s" must be a string.', $variable['name']));
+            }
+            $entry = ['name' => $variable['name'], 'value' => $variable['value'] ?? null];
+            if (isset($variable['type'])) {
+                $entry['type'] = $variable['type'];
+            }
+            $body[] = $entry;
+        }
+
+        // The collection resource creates or updates; PUT on
+        // `/variables/{name}` answers 404 for a variable that does not exist yet.
+        $this->request(
+            'PUT',
+            '/service/runtime/process-instances/'.self::idSegment($processInstanceId).'/variables',
+            [],
+            $body,
+        );
+    }
+
+    public function deleteProcessInstanceVariable(string $processInstanceId, string $name): void
+    {
+        $this->request(
+            'DELETE',
+            '/service/runtime/process-instances/'.self::idSegment($processInstanceId).'/variables/'.self::variableSegment($name),
+        );
+    }
+
+    public function updateTask(string $taskId, array $payload): void
+    {
+        $this->request('PUT', '/service/runtime/tasks/'.self::idSegment($taskId), [], $payload);
     }
 
     public function listTasks(array $query = []): array
@@ -549,12 +636,29 @@ final class FlowableClient implements FlowableClientInterface
     }
 
     /**
-     * @param array<string,scalar> $query
-     * @param array<string,mixed>|null $json
+     * A process variable name becomes one encoded path segment. Names are
+     * free text in the engine, so only what cannot travel as one segment is
+     * rejected: the empty string, "/" and dot segments.
+     *
+     * @throws BadRequestHttpException when the name cannot be one segment
      */
-    private function request(string $method, string $path, array $query = [], ?array $json = null): ResponseInterface
+    private static function variableSegment(string $name): string
     {
-        $options = [];
+        if ($name === '' || $name === '.' || $name === '..' || str_contains($name, '/')) {
+            throw new BadRequestHttpException('Invalid Flowable variable name: it must not be empty, contain "/" or be "." or "..".');
+        }
+
+        return rawurlencode($name);
+    }
+
+    /**
+     * @param array<string,scalar> $query
+     * @param array<mixed>|null $json
+     * @param array{timeout?: float, max_duration?: float} $timeouts overrides of the client defaults
+     */
+    private function request(string $method, string $path, array $query = [], ?array $json = null, array $timeouts = []): ResponseInterface
+    {
+        $options = $timeouts;
         if ($query !== []) {
             $options['query'] = $query;
         }

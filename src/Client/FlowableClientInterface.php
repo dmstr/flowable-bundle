@@ -68,6 +68,55 @@ interface FlowableClientInterface
 
     public function deleteProcessInstance(string $id): void;
 
+    /**
+     * Ask the engine whether a running instance can be migrated with this
+     * document. Read-only, so a dry run may call it.
+     *
+     * The document is the engine's migration document (`toProcessDefinitionId`,
+     * `activityMappings`, `processInstanceVariables`, ...) and is passed
+     * through unchanged; the client never adds a script.
+     *
+     * @param array<string,mixed> $document
+     * @return list<string> the engine's validation messages; empty when the instance can be migrated
+     */
+    public function validateProcessInstanceMigration(string $processInstanceId, array $document): array;
+
+    /**
+     * Migrate one running instance with the engine's migration document
+     * (see {@see validateProcessInstanceMigration()}). Variables in
+     * `processInstanceVariables` keep only the types JSON carries (string,
+     * integer, long, double, boolean); write dates, JSON and lists with
+     * {@see setProcessInstanceVariables()} and an explicit type afterwards.
+     *
+     * @param array<string,mixed> $document
+     */
+    public function migrateProcessInstance(string $processInstanceId, array $document): void;
+
+    /**
+     * Create or update process variables of a running instance. A given
+     * `type` (e.g. `date`, `json`) is sent to the engine, which otherwise
+     * derives it from the JSON value. An empty list sends nothing.
+     *
+     * @param list<array{name: string, type?: string, value: mixed}> $variables
+     * @throws \InvalidArgumentException when an entry has no name or a non-string type
+     */
+    public function setProcessInstanceVariables(string $processInstanceId, array $variables): void;
+
+    /**
+     * Delete one process variable of a running instance. A missing instance
+     * or variable is the engine's 404, like for the other calls.
+     */
+    public function deleteProcessInstanceVariable(string $processInstanceId, string $name): void;
+
+    /**
+     * Update the properties of an open task, e.g. `['assignee' => 'jane']`.
+     * The payload is the engine's task update body; only the given properties
+     * change.
+     *
+     * @param array<string,mixed> $payload
+     */
+    public function updateTask(string $taskId, array $payload): void;
+
     /** @param array<string,scalar> $query @return array<string,mixed> Flowable list envelope */
     public function listTasks(array $query = []): array;
 
