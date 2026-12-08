@@ -50,6 +50,23 @@ final class VersionFileResolverTest extends TestCase
         $resolver->definitions($client, 'orderProcess');
     }
 
+    public function testTheCacheSeparatesEngines(): void
+    {
+        $first = (new FakeMigrationEngine())->deploy('orderProcess', 'def-1', 1, '2026-12-10.1');
+        $second = (new FakeMigrationEngine())->deploy('orderProcess', 'def-1', 1, '2026-12-20.1');
+        $resolver = new VersionFileResolver();
+        $clientA = self::createStub(FlowableClientInterface::class);
+        $clientA->method('getEndpoint')->willReturn('https://engine-a/flowable-rest');
+        $clientB = self::createStub(FlowableClientInterface::class);
+        $clientB->method('getEndpoint')->willReturn('https://engine-b/flowable-rest');
+
+        $a = $resolver->definitions($first->wire($clientA), 'orderProcess');
+        $b = $resolver->definitions($second->wire($clientB), 'orderProcess');
+
+        self::assertSame('2026-12-10.1', (string) $a[0]->modelVersion);
+        self::assertSame('2026-12-20.1', (string) $b[0]->modelVersion, 'same deployment id, other engine');
+    }
+
     /** @return iterable<string, array{string}> */
     public static function invalidFiles(): iterable
     {

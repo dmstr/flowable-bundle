@@ -88,7 +88,7 @@ final class MigrationRunnerTest extends TestCase
                 ->convert('reviewResult', ['nb' => 'notAssessable'])
                 ->rename('due', 'dueDate')
                 ->after(static function ($instance) use (&$hookSaw): void {
-                    $hookSaw = $instance->variable('result');
+                    $hookSaw = [$instance->variable('result'), $instance->variable('reviewResult'), $instance->types()['dueDate'] ?? null];
                 });
         });
 
@@ -105,7 +105,7 @@ final class MigrationRunnerTest extends TestCase
         self::assertSame([['name' => 'dueDate', 'type' => 'date', 'value' => '2026-12-01T00:00:00.000+0000']], $this->engine->calls[2][2]);
         self::assertSame(['result', 'due'], [$this->engine->calls[3][2], $this->engine->calls[4][2]]);
         self::assertSame(['unchanged', 'reviewResult', 'dueDate'], array_keys($this->engine->variablesOf('a')));
-        self::assertSame('nb', $hookSaw, 'the hook sees the variables before the migration');
+        self::assertSame([null, 'notAssessable', 'date'], $hookSaw, 'the hook sees the variables after the migration');
     }
 
     public function testFailedTypedWriteKeepsTheOldNamesAndIsIncomplete(): void
@@ -113,10 +113,17 @@ final class MigrationRunnerTest extends TestCase
         $this->engine->start('a', 'def-initial', ['due' => ['2026-12-01T00:00:00.000+0000', 'date']]);
         $this->engine->failures['a'] = 'set';
 
-        $report = $this->execute([self::migration('initial', self::V1, static fn (MigrationPlan $plan) => $plan->rename('due', 'dueDate'))]);
+        $hooks = 0;
+        $report = $this->execute([self::migration('initial', self::V1, static function (MigrationPlan $plan) use (&$hooks): void {
+            $plan->rename('due', 'dueDate')->after(static function () use (&$hooks): void {
+                ++$hooks;
+            });
+        })]);
 
         self::assertSame(['a' => 'incomplete'], self::outcomes($report));
+        self::assertSame(0, $hooks, 'a hook would see a dueDate that is not there');
         self::assertSame(['validate:a', 'migrate:a', 'set:a'], $this->engine->callNames(), 'no delete: the old name still carries the value');
+        self::assertStringContainsString('hooks not run', $report->results()[0]->messages[0]);
         self::assertArrayHasKey('due', $this->engine->variablesOf('a'));
         self::assertStringContainsString('dueDate', $report->results()[0]->messages[0]);
     }
@@ -213,6 +220,135 @@ final class MigrationRunnerTest extends TestCase
         self::assertSame([['name' => 'dueDate', 'type' => 'date', 'value' => '2026-12-01T00:00:00.000+0000']], $this->engine->calls[0][2]);
         self::assertSame('open', $this->engine->variablesOf('a')['status']['value'], 'a conversion without rename is not repeated');
         self::assertSame(1, $hooks);
+    }
+
+    public function testRepairReportsAConversionItCannotRepeat(): void
+    {
+        // A conversion of a date without rename went into the typed write of
+        // the first run; whether that write happened is unknown.
+        $this->engine->start('a', 'def-v1', ['due' => ['2026-12-01T00:00:00.000+0000', 'date']]);
+        $migration = self::migration('initial', self::V1, static fn (MigrationPlan $plan) => $plan->convert('due', static fn (string $v): string => substr($v, 0, 10) . 'T12:00:00.000+0000'));
+
+        $report = $this->execute([$migration], instance: 'a');
+
+        self::assertSame(['a' => 'incomplete'], self::outcomes($report));
+        self::assertStringContainsString('due (type date): its conversion cannot be repeated', $report->results()[0]->messages[0]);
+        self::assertSame([], $this->engine->callNames());
+        self::assertTrue($report->hasProblems());
+    }
+
+    public function testRepairKeepsAValueTheProcessWroteUnderTheNewName(): void
+    {
+        $this->engine->start('a', 'def-v1', ['result' => 'nb', 'reviewResult' => 'approved']);
+        $migration = self::migration('initial', self::V1, static fn (MigrationPlan $plan) => $plan->rename('result', 'reviewResult')->convert('reviewResult', ['nb' => 'notAssessable']));
+
+        $report = $this->execute([$migration], instance: 'a');
+
+        self::assertSame(['a' => 'repaired'], self::outcomes($report));
+        self::assertSame(['delete:a'], $this->engine->callNames());
+        self::assertSame(['reviewResult' => ['value' => 'approved', 'type' => 'string']], $this->engine->variablesOf('a'));
+    }
+
+    public function testHooksSeeTheSameStateOnARepair(): void
+    {
+        $this->engine->start('a', 'def-v1', ['result' => 'nb']);
+        $seen = [];
+        $migration = self::migration('initial', self::V1, static function (MigrationPlan $plan) use (&$seen): void {
+            $plan
+                ->rename('result', 'reviewResult')
+                ->convert('reviewResult', ['nb' => 'notAssessable'])
+                ->after(static function ($instance) use (&$seen): void {
+                    $seen[] = [$instance->variable('result'), $instance->variable('reviewResult')];
+                });
+        });
+
+        $this->execute([$migration], instance: 'a');
+
+        self::assertSame([[null, 'notAssessable']], $seen, 'the same as after a first run (see testDocumentCarriesJsonTypes...)');
+    }
+
+    public function testMigrateErrorWithTheInstanceOnTheTargetIsIncomplete(): void
+    {
+        $this->engine->start('timeout', 'def-initial')->start('rejected', 'def-initial');
+        $this->engine->timeouts['timeout'] = true;
+        $this->engine->failures['rejected'] = 'migrate';
+        $hooks = 0;
+
+        $report = $this->execute([self::migration('initial', self::V1, static function (MigrationPlan $plan) use (&$hooks): void {
+            $plan->after(static function () use (&$hooks): void {
+                ++$hooks;
+            });
+        })]);
+
+        self::assertSame(['timeout' => 'incomplete', 'rejected' => 'failed'], self::outcomes($report));
+        self::assertStringContainsString('but the instance is on the target version', $report->results()[0]->messages[1]);
+        self::assertSame(0, $hooks);
+    }
+
+    public function testMigrateErrorWithAnUnreadableInstanceIsIncomplete(): void
+    {
+        $client = self::createStub(FlowableClientInterface::class);
+        $this->engine->start('a', 'def-initial');
+        $this->engine->failures['a'] = 'migrate';
+        $this->engine->wire($client);
+        $calls = 0;
+        $client->method('listProcessInstances')->willReturnCallback(function (array $query) use (&$calls): array {
+            if (1 < ++$calls) {
+                throw new \RuntimeException('engine gone');
+            }
+
+            return ['data' => [['id' => 'a', 'businessKey' => 'bk', 'processDefinitionId' => 'def-initial', 'variables' => []]], 'total' => 1, 'start' => 0, 'size' => 1];
+        });
+        $this->client = $client;
+
+        $report = $this->execute([self::migration('initial', self::V1)]);
+
+        self::assertSame(['a' => 'incomplete'], self::outcomes($report));
+        self::assertStringContainsString('could not be read again', $report->results()[0]->messages[1]);
+    }
+
+    public function testAVariableWithoutValueInTheListIsNotMoved(): void
+    {
+        $this->engine->start('a', 'def-initial', ['payload' => [null, 'serializable'], 'blob' => [null, 'binary']]);
+        $migration = self::migration('initial', self::V1, static fn (MigrationPlan $plan) => $plan->rename('blob', 'document')->convert('payload', static fn () => 'x'));
+
+        $report = $this->execute([$migration]);
+
+        self::assertSame(['a' => 'skipped'], self::outcomes($report));
+        self::assertSame([], $this->engine->callNames(), 'nothing validated, nothing written');
+        self::assertSame([
+            'blob cannot be renamed to document: its type binary carries no value in the instance list.',
+            'payload cannot be converted: its type serializable carries no value in the instance list.',
+        ], $report->results()[0]->messages);
+    }
+
+    public function testInstanceOptionOnAChainMigratesInsteadOfRepairingTheEarlierStep(): void
+    {
+        $this->engine->deploy(self::PROCESS, 'def-v2', 3, self::V2)->start('a', 'def-v1');
+        $firstHooks = 0;
+        $first = self::migration('initial', self::V1, static function (MigrationPlan $plan) use (&$firstHooks): void {
+            $plan->after(static function () use (&$firstHooks): void {
+                ++$firstHooks;
+            });
+        });
+
+        $report = $this->execute([$first, self::migration(self::V1, self::V2)], instance: 'a');
+
+        self::assertSame(0, $firstHooks);
+        self::assertSame(['a' => 'migrated'], self::outcomes($report));
+        self::assertSame('def-v2', $this->engine->definitionOf('a'));
+    }
+
+    public function testTwoMigrationsFromTheSameVersionAreAFindingAndNeitherRuns(): void
+    {
+        $this->engine->deploy(self::PROCESS, 'def-v2', 3, self::V2)->start('a', 'def-initial');
+
+        $report = $this->execute([self::migration('initial', self::V1), self::migration('initial', self::V2)]);
+
+        self::assertStringContainsString('orderProcess: 2 migrations start at version initial', $report->findings()[0]);
+        self::assertSame([], $report->steps());
+        self::assertSame([], $this->engine->calls);
+        self::assertTrue($report->hasProblems());
     }
 
     public function testInstanceOnNoVersionOfAnyMigrationIsAFinding(): void

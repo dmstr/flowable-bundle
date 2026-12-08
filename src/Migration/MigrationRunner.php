@@ -24,14 +24,19 @@ use Dmstr\Flowable\Service\FlowableAuditLogger;
  * variables with their type, then delete renamed names, then the `after`
  * hooks. A problem with one instance does not stop the run: the runner
  * migrates what is possible and reports each instance as migrated, skipped
- * (validation finding, nothing written), failed (`migrate` rejected, the
- * instance stays on its source version) or incomplete (`migrate` succeeded,
- * a follow-up step failed). An instance that ends incomplete is not taken
- * into a later step of the same run.
+ * (validation finding or a variable the plan cannot move, nothing written),
+ * failed (`migrate` rejected, the instance stays on its source version) or
+ * incomplete (on the target version, a follow-up step failed). When `migrate`
+ * throws, the runner reads the instance again: a timeout may have hidden a
+ * migration the engine committed. An instance that ends incomplete is not
+ * taken into a later step of the same run.
  *
  * With an instance id only that instance is processed. If it is already on
- * the target version of a step, the follow-up steps of that step run again
- * (repair): renames whose old name still exists, then the hooks.
+ * the target version of a step and that version is not the source of a
+ * later step, the follow-up steps of that step run again (repair).
+ *
+ * Two migrations of one process from the same version are a finding; neither
+ * runs.
  *
  * The migration document never contains a script.
  */
@@ -51,8 +56,13 @@ final readonly class MigrationRunner
         $report = new MigrationReport($dryRun);
         $definitions = [];
         $blocked = [];
+        $steps = $this->steps($report);
+        $sources = [];
+        foreach ($steps as [$migration, $from]) {
+            $sources[$migration->process()][] = (string) $from;
+        }
 
-        foreach ($this->steps($report) as [$migration, $from, $to]) {
+        foreach ($steps as [$migration, $from, $to]) {
             $name = $migration::class;
             $process = $migration->process();
             $step = $report->step($name, $process, (string) $from, (string) $to);
@@ -92,7 +102,7 @@ final readonly class MigrationRunner
                 }
                 if (\in_array($definitionId, $sourceIds, true)) {
                     $result = $this->migrate($client, $step, $name, $plan, $targetId, $instance, $dryRun, $actor);
-                } elseif (null !== $instanceId) {
+                } elseif (null !== $instanceId && !\in_array((string) $to, $sources[$process], true)) {
                     $result = $this->repair($client, $step, $name, $plan, $instance, $dryRun, $actor);
                 } else {
                     continue;
@@ -133,6 +143,18 @@ final readonly class MigrationRunner
             }
             $steps[] = [$migration, $from, $to];
         }
+
+        $byStart = [];
+        foreach ($steps as [$migration, $from]) {
+            $byStart[$migration->process() . "\0" . $from][] = $migration::class;
+        }
+        foreach ($byStart as $key => $names) {
+            if (\count($names) > 1) {
+                [$process, $from] = explode("\0", $key);
+                $report->finding(sprintf('%s: %d migrations start at version %s (%s); none of them runs.', $process, \count($names), $from, implode(', ', $names)));
+            }
+        }
+        $steps = array_values(array_filter($steps, static fn (array $step): bool => 1 === \count($byStart[$step[0]->process() . "\0" . $step[1]])));
         usort($steps, static fn (array $a, array $b): int => ($a[0]->process() <=> $b[0]->process()) ?: $a[1]->compare($b[1]));
 
         return $steps;
@@ -176,6 +198,9 @@ final readonly class MigrationRunner
     private function migrate(FlowableClientInterface $client, int $step, string $name, MigrationPlan $plan, string $targetId, MigratedInstance $instance, bool $dryRun, ?string $actor): InstanceResult
     {
         $change = $plan->variableChange($instance->variables(), $instance->types());
+        if ([] !== $change['problems']) {
+            return $this->result($step, $name, $instance, InstanceOutcome::Skipped, $change['problems']);
+        }
         $document = ['toProcessDefinitionId' => $targetId];
         if ([] !== $plan->activityMappings()) {
             $document['activityMappings'] = $plan->activityMappings();
@@ -206,11 +231,11 @@ final readonly class MigrationRunner
                 static fn () => $client->migrateProcessInstance($instance->processInstanceId, $document),
             );
         } catch (\Throwable $e) {
-            return $this->result($step, $name, $instance, InstanceOutcome::Failed, ['migrate rejected: ' . self::text($e)]);
+            return $this->afterMigrateError($client, $step, $name, $instance, $targetId, $e);
         }
 
         // From here on the instance is on the target version.
-        $problems = $this->followUp($client, $name, $plan, $instance, $change['setTyped'], $change['delete'], $actor);
+        $problems = $this->followUp($client, $name, $plan, $instance, $change, $change['setTyped'], $actor);
 
         return $this->result($step, $name, $instance, [] === $problems ? InstanceOutcome::Migrated : InstanceOutcome::Incomplete, $problems);
     }
@@ -223,24 +248,49 @@ final readonly class MigrationRunner
         $change = $plan->variableChange($instance->variables(), $instance->types(), repair: true);
         $typed = $change['setTyped'];
         foreach ($change['set'] as $variable => $value) {
-            $type = $instance->types()[$variable] ?? null;
+            $type = $change['types'][$variable] ?? null;
             $typed[] = null === $type ? ['name' => $variable, 'value' => $value] : ['name' => $variable, 'type' => $type, 'value' => $value];
         }
-        $problems = $this->followUp($client, $name, $plan, $instance, $typed, $change['delete'], $actor);
+        $problems = [...$change['problems'], ...$this->followUp($client, $name, $plan, $instance, $change, $typed, $actor)];
 
         return $this->result($step, $name, $instance, [] === $problems ? InstanceOutcome::Repaired : InstanceOutcome::Incomplete, $problems);
     }
 
     /**
-     * Typed variables, deletes, hooks. If the typed write fails the old names
-     * stay: they still carry the values that are missing.
+     * `migrate` threw. A rejection leaves the instance on its source version,
+     * but a timeout may hide a migration the engine committed, so the
+     * instance is read again: on the target version it is incomplete (its
+     * follow-up steps did not run), unreadable it is incomplete as well, since
+     * `--instance` handles both cases.
+     */
+    private function afterMigrateError(FlowableClientInterface $client, int $step, string $name, MigratedInstance $instance, string $targetId, \Throwable $error): InstanceResult
+    {
+        $message = 'migrate answered with an error: ' . self::text($error);
+        try {
+            $rows = $client->listProcessInstances(['id' => $instance->processInstanceId]);
+            $row = \is_array($rows['data'] ?? null) ? ($rows['data'][0] ?? null) : null;
+            $definitionId = \is_array($row) ? ($row['processDefinitionId'] ?? null) : null;
+        } catch (\Throwable $e) {
+            return $this->result($step, $name, $instance, InstanceOutcome::Incomplete, [$message, 'the instance could not be read again (' . self::text($e) . '): check its version, then run --instance']);
+        }
+        if ($targetId === $definitionId) {
+            return $this->result($step, $name, $instance, InstanceOutcome::Incomplete, [$message, 'but the instance is on the target version: its follow-up steps did not run']);
+        }
+
+        return $this->result($step, $name, $instance, InstanceOutcome::Failed, [$message]);
+    }
+
+    /**
+     * Typed variables, deletes, hooks. If the typed write fails, nothing
+     * after it runs: the old names still carry the values that are missing,
+     * and a hook would see variables that are not there.
      *
-     * @param list<array{name: string, type?: string, value: mixed}> $typed
-     * @param list<string>                                           $delete
+     * @param array{delete: list<string>, variables: array<string, mixed>, types: array<string, ?string>} $change
+     * @param list<array{name: string, type?: string, value: mixed}>                                    $typed
      *
      * @return list<string> problems
      */
-    private function followUp(FlowableClientInterface $client, string $name, MigrationPlan $plan, MigratedInstance $instance, array $typed, array $delete, ?string $actor): array
+    private function followUp(FlowableClientInterface $client, string $name, MigrationPlan $plan, MigratedInstance $instance, array $change, array $typed, ?string $actor): array
     {
         $problems = [];
         $id = $instance->processInstanceId;
@@ -255,11 +305,10 @@ final readonly class MigrationRunner
                     static fn () => $client->setProcessInstanceVariables($id, $typed),
                 );
             } catch (\Throwable $e) {
-                $problems[] = sprintf('typed variables not written (%s): %s; old names kept', implode(', ', array_column($typed, 'name')), self::text($e));
-                $delete = [];
+                return [sprintf('typed variables not written (%s): %s; old names kept, hooks not run', implode(', ', array_column($typed, 'name')), self::text($e))];
             }
         }
-        foreach ($delete as $old) {
+        foreach ($change['delete'] as $old) {
             try {
                 $this->auditLogger->audited(
                     'process.variable.delete',
@@ -273,9 +322,10 @@ final readonly class MigrationRunner
                 $problems[] = sprintf('old variable %s not deleted: %s', $old, self::text($e));
             }
         }
+        $migrated = new MigratedInstance($id, $instance->businessKey, $change['variables'], $change['types']);
         foreach ($plan->hooks() as $index => $hook) {
             try {
-                $hook($instance);
+                $hook($migrated);
             } catch (\Throwable $e) {
                 $problems[] = sprintf('after hook #%d failed: %s', $index + 1, self::text($e));
             }
