@@ -77,11 +77,25 @@ final class FlowableBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('process_bundle')
+                    ->info('flowable:process:deploy and its ProcessBundleDeployer.')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->scalarNode('marker_resource')
+                            ->info('File name of the checksum marker inside the .bar. Changing it makes the next deploy of every bundle count as changed.')
+                            ->defaultValue('deployment-checksum.txt')
+                            ->validate()
+                                ->ifTrue(static fn (mixed $v): bool => !\is_string($v) || '' === $v || basename($v) !== $v)
+                                ->thenInvalid('marker_resource must be a plain file name, got %s.')
+                            ->end()
+                        ->end()
+                    ->end()
+                ->end()
             ->end();
     }
 
     /**
-     * @param array{mcp: array{read: bool, write: bool, deploy: bool}} $config
+     * @param array{mcp: array{read: bool, write: bool, deploy: bool}, process_bundle: array{marker_resource: string}} $config
      */
     public function loadExtension(
         array $config,
@@ -95,6 +109,7 @@ final class FlowableBundle extends AbstractBundle
         $builder->setParameter('dmstr_flowable.mcp.read', $config['mcp']['read']);
         $builder->setParameter('dmstr_flowable.mcp.write', $config['mcp']['write']);
         $builder->setParameter('dmstr_flowable.mcp.deploy', $config['mcp']['deploy']);
+        $builder->setParameter('dmstr_flowable.process_bundle.marker_resource', $config['process_bundle']['marker_resource']);
         $container->import(\dirname(__DIR__).'/config/services.yaml');
 
         // External worker handlers are discovered by interface, so a consuming
