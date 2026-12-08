@@ -8,6 +8,7 @@ namespace Dmstr\Flowable\State;
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
 use Dmstr\Flowable\ApiResource\FlowDeployment;
+use Dmstr\Flowable\Deployment\BarArchive;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
@@ -16,7 +17,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  * deployment.
  *
  * The files are packed into a flat .bar (zip) archive in a temporary file
- * with ZipArchive and uploaded through the same client call as
+ * ({@see BarArchive}) and uploaded through the same client call as
  * POST /deployments/upload with a .bar file — Flowable unpacks the archive
  * into one deployment. The archive is never half-sent: an invalid file
  * (name, extension, duplicate, encoding, size) fails the tool before
@@ -57,7 +58,7 @@ final class DeploymentBundleProcessor extends AbstractFlowableProcessor implemen
         }
 
         // Hash exactly the bytes that are sent to the engine.
-        $archive = self::zip($files);
+        $archive = BarArchive::pack($files);
 
         return $this->audited(
             'deployment.bundle',
@@ -131,40 +132,6 @@ final class DeploymentBundleProcessor extends AbstractFlowableProcessor implemen
         }
 
         return $out;
-    }
-
-    /**
-     * Pack the files into a flat zip archive (the .bar format Flowable reads).
-     *
-     * @param array<string,string> $files file name => content
-     */
-    public static function zip(array $files): string
-    {
-        if (!class_exists(\ZipArchive::class)) {
-            throw new \RuntimeException('flowable_deploy_bundle needs the PHP zip extension (ext-zip).');
-        }
-
-        $path = tempnam(sys_get_temp_dir(), 'flowable-bar-');
-        if (false === $path) {
-            throw new \RuntimeException('Cannot create a temporary file for the deployment archive.');
-        }
-
-        try {
-            $zip = new \ZipArchive();
-            if (true !== $zip->open($path, \ZipArchive::OVERWRITE)) {
-                throw new \RuntimeException('Cannot open the deployment archive for writing.');
-            }
-            foreach ($files as $name => $content) {
-                $zip->addFromString($name, $content);
-            }
-            if (!$zip->close()) {
-                throw new \RuntimeException('Cannot write the deployment archive.');
-            }
-
-            return (string) file_get_contents($path);
-        } finally {
-            @unlink($path);
-        }
     }
 
     /** Archive file name derived from the deployment name; always ends in .bar. */
