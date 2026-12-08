@@ -331,6 +331,62 @@ if ($client->validateProcessInstanceMigration($id, $document) === []) {
 
 The migration document is the engine's and is passed through unchanged; the client never adds a `preUpgradeScript`. Validation is read-only. The migration calls use longer timeouts than the other calls.
 
+### Migrating running instances (runner)
+
+When a process model changes, running instances stay on the old definition. The application describes each model change as a `ModelMigration` class with only the rules; `flowable:process:migrate` does the rest.
+
+```php
+use Dmstr\Flowable\Migration\MigrationPlan;
+use Dmstr\Flowable\Migration\ModelMigration;
+
+final class OrderProcess20261210 implements ModelMigration
+{
+    public function process(): string { return 'orderProcess'; }
+    public function from(): string { return 'initial'; }
+    public function to(): string { return '2026-12-10.1'; }
+
+    public function plan(MigrationPlan $plan): void
+    {
+        $plan
+            ->activity('review', 'reviewBackoffice', ['newFormKey' => 'reviewForm'])
+            ->rename('result', 'reviewResult')
+            ->convert('reviewResult', ['nb' => 'notAssessable'])
+            ->after(fn ($instance) => $this->backfill($instance)); // must be idempotent
+    }
+}
+```
+
+The class is found by autoconfiguration (the interface carries the tag). Only deviations are listed: an activity with the same id maps itself. `activity()` accepts the per-mapping options of the Flowable migration document (`newAssignee`, `newFormKey`, ...); anything else, a script in particular, is rejected. `convert()` takes a value map or a closure.
+
+**Model versions.** `from()` and `to()` are model versions, not Flowable definition versions: a date plus a running number that is always present (`2026-12-10.1`, a second change that day `2026-12-10.2`), compared by date, then by number. Each deployment carries them in `model-versions.json`:
+
+```json
+{ "orderProcess": { "version": "2026-12-10.1" } }
+```
+
+A deployment without the file, or without an entry for the process, has the version `initial`. The source of a step is every definition of its `from` version, the target is the newest definition of its `to` version. Steps run ordered by process and version, so a chain runs in one pass.
+
+**Running it.**
+
+```
+flowable:process:migrate --dry-run         # validate every affected instance, list each finding, write nothing
+flowable:process:migrate                   # migrate every instance that works, report the rest
+flowable:process:migrate --instance <id>   # only this instance; on a target version: repeat its follow-up steps
+```
+
+Per instance a real run calls `validate-migration`, then `migrate` (definition, activity mappings, variables whose type JSON carries), then writes the other variables with their type, deletes renamed names and runs the `after` hooks. One problem does not stop the run. Each instance ends as:
+
+| Outcome | Meaning | Next |
+|---|---|---|
+| `migrated` | done | |
+| `skipped` | `validate-migration` reported a finding, nothing written | fix the migration, run again |
+| `failed` | `migrate` rejected; the engine leaves the instance unchanged | fix the cause, run again |
+| `incomplete` | `migrate` done, a follow-up step failed | fix the cause, `--instance <id>` |
+
+A clean dry run does not guarantee a clean run: `validate-migration` misses failures that only occur while migrating (for example an expression in a user task's `<documentation>` that the instance cannot resolve). The exit code is 1 whenever an instance is not migrated cleanly or a step has a finding. `--acting-user` goes into the audit entries `process.migrate`, `process.variables.set` and `process.variable.delete` (via `cli`).
+
+`MigrationSource` (default: the tagged classes) and `ModelVersionResolver` (default: the version file) are interfaces an application can replace.
+
 ## MCP tools
 
 The bundle declares 14 [MCP](https://modelcontextprotocol.io/) tools as API Platform `McpTool` entries on its resources. API Platform serves them when its MCP support is installed and enabled; the packages are suggested, not required:
@@ -468,6 +524,7 @@ flowable:health
 flowable:deployments                 flowable:deployments:upload
 flowable:process-definitions
 flowable:process-instances           flowable:process-instances:create
+flowable:process:migrate
 flowable:tasks                       flowable:tasks:complete
 flowable:executions                  flowable:executions:trigger
 flowable:dmn:deployments             flowable:dmn:deployments:upload

@@ -4,6 +4,22 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
+## [Unreleased]
+
+Adds a runner that migrates running process instances along the application's model migrations, with the command `flowable:process:migrate` ([#42](https://github.com/dmstr/flowable-bundle/issues/42)). It builds on the client calls of 0.19.0. No existing behaviour changes.
+
+### Added
+
+- **`ModelMigration`** (autoconfigured tag `dmstr_flowable.model_migration`): one step of a process model, `process()`, `from()`, `to()` and `plan(MigrationPlan)`. **`MigrationPlan`**: `activity()` with the per-mapping options of the migration document (anything else rejected), `rename()`, `convert()` with a value map or a closure, `after()` hooks.
+- **`ModelVersion`**: a date plus a running number that is always present (`2026-12-10.1`), or `initial` for a deployment that carries no version. Compared by date, then by number as an integer.
+- **`VersionFileResolver`** (default `ModelVersionResolver`): reads `model-versions.json` from each deployment; an invalid file fails instead of guessing. **`TaggedMigrationSource`** (default `MigrationSource`). Both interfaces can be replaced by the application.
+- **`MigrationRunner`** and **`flowable:process:migrate`** (`--dry-run`, `--instance`, `--api-configuration`, `--acting-user`). The dry run validates every affected instance and writes nothing. The real run migrates every instance that works and reports each as migrated, skipped, failed or incomplete; an incomplete instance is not taken into a later step of the chain. `--instance` processes one instance and repeats the follow-up steps of an incomplete one. Exit code 1 on any problem. Writes are audited (`process.migrate`, `process.variables.set`, `process.variable.delete`, via `cli`). The migration document never contains a script.
+
+### Development
+
+- `tests/Migration/` covers versions, plan, version file and runner against a stateful engine double (`FakeMigrationEngine`); `tests/Http/ProcessMigrateCommandTest.php` runs the command through the container with the real client against the engine stub. `TestKernel` has the option `model_migrations`.
+- Not covered: a live-engine run. The behaviour the runner relies on (a rejected `migrate` leaves the instance unchanged, typed writes after `migrate`, activity mappings keep task id and assignee) was verified against `flowable-rest` 8.0.0 in a consuming application.
+
 ## [0.19.0] - 2026-12-07
 
 Adds the client calls that change a running process instance: migrate it to another process definition, write and delete its variables, update a task ([#41](https://github.com/dmstr/flowable-bundle/issues/41)). Consumers no longer need a second HTTP client next to the bundle for this. The release adds public API to `FlowableClientInterface` and changes no existing behaviour; it is a minor because implementations of the interface outside this bundle have to add the new methods.
@@ -301,6 +317,7 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 
 - `symfony/yaml` is required; `symfony/mcp-bundle` and `mcp/sdk` are suggested.
 
+[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.19.0...HEAD
 [0.19.0]: https://github.com/dmstr/flowable-bundle/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/dmstr/flowable-bundle/compare/0.17.0...0.18.0
 [0.17.0]: https://github.com/dmstr/flowable-bundle/compare/0.16.0...0.17.0
