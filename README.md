@@ -398,15 +398,20 @@ A clean dry run does not guarantee a clean run: `validate-migration` misses fail
 }
 ```
 
-`sha256` is a fingerprint of the canonical `<process>` element: diagram layout does not count, and each process of a file has its own. `previous` is the version the last change replaced. `flowable:process:versions` keeps the file honest:
+`sha256` is a fingerprint of what the engine executes: the `<process>` element plus the definitions it references at `<definitions>` level (`<message>`, `<signal>`, `<error>`, `<escalation>`, `<itemDefinition>`), in exclusive canonical form without comments and whitespace-only text. Diagram layout, `<collaboration>`, unused namespace declarations and indentation do not count; each process of a file has its own fingerprint. `previous` is the version the last change replaced. `flowable:process:versions` keeps the file honest:
 
 ```
-flowable:process:versions <dir>                      # check, exit 1 on any finding
-flowable:process:versions <dir> --update             # after a model change: count the changed processes up
-flowable:process:versions <dir> --update --baseline  # first file for processes already deployed: they stay "initial"
+flowable:process:versions <dir>                         # check, exit 1 on any finding
+flowable:process:versions <dir> --update               # after a model change: count the changed processes up
+flowable:process:versions <dir> --update --baseline    # first file, processes already deployed: they stay "initial"
+flowable:process:versions <dir> --update --no-baseline # first file, processes never deployed: dated versions
 ```
 
-Findings: a model changed without a new version, a process missing from the file or no longer in any BPMN, and a process whose last change has no `ModelMigration` from `previous` to `version`; without it its running instances stay on the old model. `--allow-missing-migrations` reports the last kind as a warning, for applications that let old instances finish. Run `--update` once per model change and commit the file with it: running it again after a further edit counts another version, which then needs its own migration. `--date=YYYY-MM-DD` sets the day of the change (default: today). The command works on files only, so it fits into CI.
+Findings: a model changed without a new version, a process missing from the file or no longer in any BPMN, and a process whose last change has no `ModelMigration` from `previous` to `version`; without it its running instances stay on the old model. `--allow-missing-migrations` reports the last kind as a warning, for applications that let old instances finish. `--date=YYYY-MM-DD` sets the day of the change (default: today). The command works on files only, so it fits into CI.
+
+**One version per change.** Commit the file with the model change. `--update` compares the file with the one in git `HEAD`: a process whose version is not in `HEAD` yet was already counted up for this change, so a further edit before the commit keeps that version and only refreshes the fingerprint. Counting up twice would put a version into the chain that no deployment ever carries, and the instances on the version before it could not be migrated. Outside a git checkout, or when git refuses the repository (e.g. "dubious ownership" in a container), every run counts up and the command says so; `--amend` then keeps the versions of changed processes. `initial` is never kept: it names the model deployed before the file existed.
+
+**The first file needs a choice.** Without a file, `--update` requires `--baseline` or `--no-baseline`. With the wrong one, the first change of an already deployed process asks for no migration, and its instances stay behind unnoticed.
 
 ### Deploying a process bundle
 
@@ -414,11 +419,13 @@ Findings: a model changed without a new version, a process missing from the file
 flowable:process:deploy <dir> --acting-user=<uuid> [--name=<deployment name>] [--force] [--dry-run]
 ```
 
+Use `--name` when more than one bundle deploys to the same engine. The name defaults to the directory's basename, and the checksum is compared with the newest deployment of that name, so two bundles mounted at e.g. `/config` would compare against each other. The archive file name is derived from it (`BarArchive::fileName()`).
+
 A bundle directory is flat or split into `bpmn/`, `dmn/` and `event-registry/`. BPMN and form schemas (`*.bpmn20.xml`, `*.schema.json`) go as one flat `.bar`, so a form schema resolves from the deployment of its BPMN; each `*.dmn` goes to the DMN repository, each `*.event` and `*.channel` to the event registry, because the engine does not register them from a `.bar`. The `.bar` goes last.
 
-The command is made to run on every release. A checksum over all model files travels in the `.bar` (`process_bundle.marker_resource`); when the newest deployment of that name has the same checksum, nothing is deployed, so unchanged models create no new definition version. A deployment without the checksum counts as changed. `--force` deploys anyway. When the bundle has a version file that does not match its models, nothing is deployed. Every upload is audited (`deployment.upload`, `dmn.deployment.upload`, `event_deployment.upload`, via `cli`).
+The command is made to run on every release. A checksum over all model files travels in the `.bar` (`process_bundle.marker_resource`); when the newest deployment of that name has the same checksum, nothing is deployed, so unchanged models create no new definition version. A deployment without the checksum counts as changed. `--force` deploys anyway. When the bundle has a version file that does not match its models, nothing is deployed. The deploy command checks fingerprints only, not missing migrations: run `flowable:process:versions <dir>` in CI before the deploy for that. Every upload is audited (`deployment.upload`, `dmn.deployment.upload`, `event_deployment.upload`, via `cli`).
 
-**Generated resources.** A `GeneratedResourceProvider` (autoconfigured) adds content built at deploy time, e.g. a snapshot of application data a form schema refers to. It returns `GeneratedResource`s with optional notes and warnings for the command output. The content counts towards the checksum, so it must be deterministic.
+**Generated resources.** A `GeneratedResourceProvider` (autoconfigured) adds content built at deploy time, e.g. a snapshot of application data a form schema refers to. It returns `GeneratedResource`s with optional notes and warnings for the command output. The content counts towards the checksum, so it must be deterministic. A model file (`*.bpmn20.xml`, `*.bpmn`, `*.dmn`, `*.cmmn`) cannot be a generated resource: it would be deployed without a fingerprint.
 
 ## MCP tools
 
