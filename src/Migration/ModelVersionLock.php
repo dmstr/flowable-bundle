@@ -58,7 +58,7 @@ final readonly class ModelVersionLock
 
     /**
      * `previous` and `sha256` may be missing; a missing fingerprint is a
-     * finding of {@see findings()}.
+     * finding of {@see findings()}. A present one is a SHA-256 in hex.
      *
      * @throws \UnexpectedValueException when the JSON or an entry is not valid
      */
@@ -78,6 +78,9 @@ final readonly class ModelVersionLock
             if (!\is_string($key) || !\is_array($entry) || !\is_string($entry['version'] ?? null)
                 || !\is_string($entry['previous'] ?? '') || !\is_string($entry['sha256'] ?? '')) {
                 throw new \UnexpectedValueException(sprintf('%s: entry "%s" needs a string "version"; "previous" and "sha256" are strings as well.', self::FILE, (string) $key));
+            }
+            if (isset($entry['sha256']) && 1 !== preg_match('/^[0-9a-f]{64}$/', $entry['sha256'])) {
+                throw new \UnexpectedValueException(sprintf('%s: entry "%s": "sha256" must be 64 lowercase hex characters; run flowable:process:versions --update to write it.', self::FILE, $key));
             }
             try {
                 $entries[$key] = [
@@ -252,16 +255,25 @@ final readonly class ModelVersionLock
      * fingerprint gets one and keeps its version; processes no BPMN defines
      * any more are dropped.
      *
+     * $committed is the file as committed ({@see CommittedVersionFile}). A
+     * changed process whose version differs from the committed one was
+     * already counted up for this change: it keeps version and `previous`
+     * and only gets the new fingerprint, so editing a model twice before the
+     * commit yields one version, not two. Without $committed every change
+     * counts up; an empty $committed keeps every version (`--amend`). The
+     * version `initial` is never kept: it names the model that was deployed
+     * before the file existed, so a change to it always counts.
+     *
      * @param array<string, string> $fingerprints process key => sha256
      */
-    public function updated(array $fingerprints, \DateTimeImmutable $today, bool $baseline = false): self
+    public function updated(array $fingerprints, \DateTimeImmutable $today, bool $baseline = false, ?self $committed = null): self
     {
         $entries = [];
         foreach ($fingerprints as $key => $sha256) {
             $entry = $this->entries[$key] ?? null;
             if (null === $entry) {
                 $entries[$key] = ['version' => $baseline ? ModelVersion::initial() : ModelVersion::initial()->next($today), 'previous' => null, 'sha256' => $sha256];
-            } elseif (null === $entry['sha256'] || $entry['sha256'] === $sha256) {
+            } elseif (null === $entry['sha256'] || $entry['sha256'] === $sha256 || self::uncommitted($entry['version'], $committed?->version($key), $committed)) {
                 $entries[$key] = ['sha256' => $sha256] + $entry;
             } else {
                 $entries[$key] = ['version' => $entry['version']->next($today), 'previous' => $entry['version'], 'sha256' => $sha256];
@@ -270,6 +282,16 @@ final readonly class ModelVersionLock
         ksort($entries);
 
         return new self($entries);
+    }
+
+    /** Whether $version was written after the commit $committed stands for. */
+    private static function uncommitted(ModelVersion $version, ?ModelVersion $committedVersion, ?self $committed): bool
+    {
+        if (null === $committed || $version->isInitial()) {
+            return false;
+        }
+
+        return null === $committedVersion || !$committedVersion->equals($version);
     }
 
     public function toJson(): string

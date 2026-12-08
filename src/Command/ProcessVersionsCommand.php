@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Dmstr\Flowable\Command;
 
 use Dmstr\Flowable\Deployment\ProcessBundle;
+use Dmstr\Flowable\Migration\CommittedVersionFile;
 use Dmstr\Flowable\Migration\MigrationSource;
 use Dmstr\Flowable\Migration\ModelVersion;
 use Dmstr\Flowable\Migration\ModelVersionLock;
@@ -31,17 +32,29 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  *    for applications that let old instances finish on the old model.
  *
  * `--update` writes the file: a changed process gets the next version of
- * the day. Run it once per model change and commit the file with the change;
- * running it again after a further edit counts another version.
- * `--baseline` gives processes new to the file the version `initial`, for a
- * process that is deployed since before the file existed: its deployments
- * already count as `initial`.
+ * the day. Commit the file with the change. Running it again before the
+ * commit keeps that version: the file is compared with the one in git
+ * `HEAD` ({@see CommittedVersionFile}), and a version that is not in `HEAD`
+ * yet belongs to the change at hand. Counting up again would leave a version
+ * in the chain that is never deployed, and its predecessor's instances could
+ * not be migrated. Outside a git checkout, or when git refuses the
+ * repository, every run counts up and the command says so; `--amend` keeps
+ * the versions of changed processes and only refreshes their fingerprints.
+ *
+ * The first `--update`, when the file does not exist yet, needs a choice:
+ * `--baseline` gives every process the version `initial`, for processes that
+ * are deployed since before the file existed (their deployments already
+ * count as `initial`); `--no-baseline` gives them dated versions, for
+ * processes that were never deployed. Getting this wrong silently skips
+ * the first migration, so there is no default.
  */
 #[AsCommand(name: 'flowable:process:versions', description: 'Check the model version file of a process bundle (--update writes it after a model change)')]
 final class ProcessVersionsCommand extends Command
 {
-    public function __construct(private readonly MigrationSource $migrations)
-    {
+    public function __construct(
+        private readonly MigrationSource $migrations,
+        private readonly CommittedVersionFile $committedFile,
+    ) {
         parent::__construct();
     }
 
@@ -50,7 +63,8 @@ final class ProcessVersionsCommand extends Command
         $this
             ->addArgument('directory', InputArgument::REQUIRED, 'Bundle directory; the version file lies in its root')
             ->addOption('update', null, InputOption::VALUE_NONE, 'Write the file: changed processes get the next version')
-            ->addOption('baseline', null, InputOption::VALUE_NONE, 'With --update: processes new to the file get "initial" instead of a dated version')
+            ->addOption('baseline', null, InputOption::VALUE_NEGATABLE, 'With --update: processes new to the file get "initial" (already deployed) or, negated, a dated version (never deployed); required when the file does not exist yet')
+            ->addOption('amend', null, InputOption::VALUE_NONE, 'With --update: changed processes keep their version, only the fingerprint is refreshed')
             ->addOption('date', null, InputOption::VALUE_REQUIRED, 'With --update: the day of the change, YYYY-MM-DD (default: today)')
             ->addOption('allow-missing-migrations', null, InputOption::VALUE_NONE, 'Report a missing migration as a warning, not as a finding');
     }
@@ -60,17 +74,27 @@ final class ProcessVersionsCommand extends Command
         $io = new SymfonyStyle($input, $output);
         try {
             $update = true === $input->getOption('update');
-            if (!$update && (true === $input->getOption('baseline') || null !== $input->getOption('date'))) {
-                throw new \InvalidArgumentException('--baseline and --date only apply with --update.');
+            $baseline = $input->getOption('baseline');
+            if (!$update && (null !== $baseline || true === $input->getOption('amend') || null !== $input->getOption('date'))) {
+                throw new \InvalidArgumentException('--baseline, --amend and --date only apply with --update.');
             }
 
             $bundle = ProcessBundle::fromDirectory((string) $input->getArgument('directory'));
             $file = $bundle->directory . '/' . ModelVersionLock::FILE;
             $fingerprints = ModelVersionLock::fingerprintsOfFiles($bundle->bpmnFiles());
-            $lock = ModelVersionLock::fromDirectory($bundle->directory) ?? ModelVersionLock::empty();
+            $existing = ModelVersionLock::fromDirectory($bundle->directory);
+            $lock = $existing ?? ModelVersionLock::empty();
 
             if ($update) {
-                $lock = $this->update($io, $lock, $fingerprints, $file, self::date($input->getOption('date')), true === $input->getOption('baseline'));
+                if (null === $existing && null === $baseline) {
+                    throw new \InvalidArgumentException(sprintf(
+                        '%s does not exist yet. Pass --baseline if these processes are already deployed (their instances count as "initial" and the first change asks for a migration), or --no-baseline if they were never deployed.',
+                        ModelVersionLock::FILE,
+                    ));
+                }
+                $date = self::date($input->getOption('date'));
+                $committed = true === $input->getOption('amend') ? ModelVersionLock::empty() : $this->committed($io, $bundle->directory);
+                $lock = $this->update($io, $lock, $fingerprints, $file, $date, true === $baseline, $committed);
             }
 
             $io->table(['Process', 'Version', 'Previous'], array_map(
@@ -104,10 +128,26 @@ final class ProcessVersionsCommand extends Command
         }
     }
 
-    /** @param array<string, string> $fingerprints */
-    private function update(SymfonyStyle $io, ModelVersionLock $lock, array $fingerprints, string $file, \DateTimeImmutable $today, bool $baseline): ModelVersionLock
+    /** The committed version file, null with a note when git cannot tell. */
+    private function committed(SymfonyStyle $io, string $directory): ?ModelVersionLock
     {
-        $updated = $lock->updated($fingerprints, $today, $baseline);
+        try {
+            return $this->committedFile->read($directory);
+        } catch (\RuntimeException $e) {
+            $io->note(sprintf(
+                "Cannot compare with the committed %s (%s).\nEvery changed process counts up. If --update already ran for this change, use --amend instead.",
+                ModelVersionLock::FILE,
+                $e->getMessage(),
+            ));
+
+            return null;
+        }
+    }
+
+    /** @param array<string, string> $fingerprints */
+    private function update(SymfonyStyle $io, ModelVersionLock $lock, array $fingerprints, string $file, \DateTimeImmutable $today, bool $baseline, ?ModelVersionLock $committed): ModelVersionLock
+    {
+        $updated = $lock->updated($fingerprints, $today, $baseline, $committed);
         $json = $updated->toJson();
         if (is_file($file) && file_get_contents($file) === $json) {
             $io->writeln(sprintf('%s is up to date.', ModelVersionLock::FILE));

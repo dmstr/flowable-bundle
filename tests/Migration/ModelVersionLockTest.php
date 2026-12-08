@@ -115,6 +115,45 @@ final class ModelVersionLockTest extends TestCase
         self::assertSame('2026-12-20.1', (string) $sameDay->previous('a'));
     }
 
+    public function testASecondUpdateBeforeTheCommitKeepsTheVersion(): void
+    {
+        $committed = ModelVersionLock::empty()->updated(['a' => 'sha-a', 'b' => 'sha-b'], $this->today(), true);
+        $day = new \DateTimeImmutable('2026-12-20');
+
+        $first = $committed->updated(['a' => 'sha-a2', 'b' => 'sha-b'], $day, committed: $committed);
+        self::assertSame('2026-12-20.1', (string) $first->version('a'));
+        self::assertSame('initial', (string) $first->previous('a'));
+
+        $second = $first->updated(['a' => 'sha-a3', 'b' => 'sha-b2'], $day, committed: $committed);
+        self::assertSame('2026-12-20.1', (string) $second->version('a'), 'a was already counted up for this change');
+        self::assertSame('initial', (string) $second->previous('a'));
+        self::assertSame([], $second->findings(['a' => 'sha-a3', 'b' => 'sha-b2']));
+        self::assertSame('2026-12-20.1', (string) $second->version('b'), 'initial is never kept: b changes for the first time');
+        self::assertSame('initial', (string) $second->previous('b'));
+
+        $afterCommit = $second->updated(['a' => 'sha-a4', 'b' => 'sha-b2'], $day, committed: $second);
+        self::assertSame('2026-12-20.2', (string) $afterCommit->version('a'), 'once committed, the next change counts up');
+        self::assertSame('2026-12-20.1', (string) $afterCommit->previous('a'));
+    }
+
+    public function testAProcessAddedSinceTheCommitKeepsItsVersion(): void
+    {
+        $first = ModelVersionLock::empty()->updated(['a' => 'sha-a'], $this->today(), committed: ModelVersionLock::empty());
+        $second = $first->updated(['a' => 'sha-a2'], new \DateTimeImmutable('2026-12-20'), committed: ModelVersionLock::empty());
+
+        self::assertSame('2026-12-10.1', (string) $second->version('a'));
+        self::assertNull($second->previous('a'));
+    }
+
+    public function testAnUncommittedBaselineStillCountsUp(): void
+    {
+        $baseline = ModelVersionLock::empty()->updated(['a' => 'sha-a'], $this->today(), true, ModelVersionLock::empty());
+        $changed = $baseline->updated(['a' => 'sha-a2'], $this->today(), committed: ModelVersionLock::empty());
+
+        self::assertSame('2026-12-10.1', (string) $changed->version('a'), 'initial is the deployed model, never the change at hand');
+        self::assertSame('initial', (string) $changed->previous('a'));
+    }
+
     public function testUpdateDropsRemovedProcesses(): void
     {
         $lock = ModelVersionLock::empty()->updated(['a' => 'sha-a', 'b' => 'sha-b'], $this->today());
@@ -156,15 +195,16 @@ final class ModelVersionLockTest extends TestCase
 
     public function testJsonRoundTripIsStable(): void
     {
+        [$a, $b, $b2] = [str_repeat('a', 64), str_repeat('b', 64), str_repeat('c', 64)];
         $lock = ModelVersionLock::empty()
-            ->updated(['b' => 'sha-b', 'a' => 'sha-a'], $this->today())
-            ->updated(['b' => 'sha-b2', 'a' => 'sha-a'], new \DateTimeImmutable('2026-12-11'));
+            ->updated(['b' => $b, 'a' => $a], $this->today())
+            ->updated(['b' => $b2, 'a' => $a], new \DateTimeImmutable('2026-12-11'));
         $json = $lock->toJson();
 
         self::assertSame($json, ModelVersionLock::fromJson($json)->toJson());
         self::assertSame([
-            'a' => ['version' => '2026-12-10.1', 'sha256' => 'sha-a'],
-            'b' => ['version' => '2026-12-11.1', 'previous' => '2026-12-10.1', 'sha256' => 'sha-b2'],
+            'a' => ['version' => '2026-12-10.1', 'sha256' => $a],
+            'b' => ['version' => '2026-12-11.1', 'previous' => '2026-12-10.1', 'sha256' => $b2],
         ], json_decode($json, true));
         self::assertSame("{}\n", ModelVersionLock::empty()->toJson());
     }
@@ -179,6 +219,9 @@ final class ModelVersionLockTest extends TestCase
         yield 'invalid version' => ['{"a": {"version": "2026-13-01.1"}}'];
         yield 'invalid previous' => ['{"a": {"version": "2026-12-01.1", "previous": "yesterday"}}'];
         yield 'sha256 not a string' => ['{"a": {"version": "2026-12-01.1", "sha256": 1}}'];
+        yield 'sha256 empty' => ['{"a": {"version": "2026-12-01.1", "sha256": ""}}'];
+        yield 'sha256 not hex' => ['{"a": {"version": "2026-12-01.1", "sha256": "' . str_repeat('g', 64) . '"}}'];
+        yield 'sha256 too short' => ['{"a": {"version": "2026-12-01.1", "sha256": "' . str_repeat('a', 63) . '"}}'];
     }
 
     #[DataProvider('invalidFiles')]

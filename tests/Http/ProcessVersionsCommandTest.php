@@ -8,6 +8,7 @@ namespace Dmstr\Flowable\Tests\Http;
 use Dmstr\Flowable\Migration\ModelVersionLock;
 use Dmstr\Flowable\Tests\Deployment\BundleDirectory;
 use Dmstr\Flowable\Tests\Fixtures\Migration\OrderProcessMigration;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 
@@ -79,7 +80,7 @@ final class ProcessVersionsCommandTest extends ApiTestCase
 
     public function testUpdateWithoutChangeLeavesTheFileAlone(): void
     {
-        $this->runCommand(['--update' => true, '--date' => '2026-12-10']);
+        $this->runCommand(['--update' => true, '--no-baseline' => true, '--date' => '2026-12-10']);
         $before = (string) file_get_contents($this->file());
 
         $tester = $this->runCommand(['--update' => true, '--date' => '2026-12-12']);
@@ -89,25 +90,72 @@ final class ProcessVersionsCommandTest extends ApiTestCase
         self::assertSame($before, file_get_contents($this->file()));
     }
 
-    public function testOptionsOfUpdateNeedUpdate(): void
+    /** @return iterable<string, array{array<string, mixed>}> */
+    public static function updateOptions(): iterable
     {
-        $tester = $this->runCommand(['--baseline' => true]);
+        yield '--baseline' => [['--baseline' => true]];
+        yield '--no-baseline' => [['--no-baseline' => true]];
+        yield '--amend' => [['--amend' => true]];
+        yield '--date' => [['--date' => '2026-12-10']];
+    }
+
+    /** @param array<string, mixed> $input */
+    #[DataProvider('updateOptions')]
+    public function testOptionsOfUpdateNeedUpdate(array $input): void
+    {
+        $tester = $this->runCommand($input);
 
         self::assertSame(1, $tester->getStatusCode());
         self::assertStringContainsString('only apply with --update', $tester->getDisplay());
     }
 
+    public function testTheFirstUpdateNeedsABaselineChoice(): void
+    {
+        $tester = $this->runCommand(['--update' => true]);
+        self::assertSame(1, $tester->getStatusCode());
+        self::assertStringContainsString('model-versions.json does not exist yet', $tester->getDisplay());
+        self::assertFileDoesNotExist($this->file());
+
+        $tester = $this->runCommand(['--update' => true, '--no-baseline' => true, '--date' => '2026-12-10']);
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertSame('2026-12-10.1', (string) $this->lock()->version(OrderProcessMigration::PROCESS));
+        self::assertNull($this->lock()->previous(OrderProcessMigration::PROCESS));
+
+        $this->changeModel();
+        $tester = $this->runCommand(['--update' => true, '--date' => '2026-12-11', '--allow-missing-migrations' => true]);
+        self::assertSame(0, $tester->getStatusCode(), 'once the file exists, no choice is needed: ' . $tester->getDisplay());
+    }
+
+    public function testOutsideGitASecondUpdateCountsUpUnlessAmended(): void
+    {
+        $this->runCommand(['--update' => true, '--baseline' => true]);
+        $this->changeModel();
+        $this->runCommand(['--update' => true, '--date' => '2026-12-10']);
+        $this->changeModel('Review by the board');
+
+        $tester = $this->runCommand(['--update' => true, '--date' => '2026-12-10', '--amend' => true]);
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertSame(OrderProcessMigration::TO, (string) $this->lock()->version(OrderProcessMigration::PROCESS));
+        self::assertSame('initial', (string) $this->lock()->previous(OrderProcessMigration::PROCESS));
+
+        $this->changeModel('Review by the auditor');
+        $tester = $this->runCommand(['--update' => true, '--date' => '2026-12-10']);
+        self::assertStringContainsString('Cannot compare with the committed model-versions.json', $tester->getDisplay());
+        self::assertStringContainsString('use --amend instead', $tester->getDisplay());
+        self::assertSame('2026-12-10.2', (string) $this->lock()->version(OrderProcessMigration::PROCESS));
+    }
+
     public function testInvalidDateIsRejected(): void
     {
-        $tester = $this->runCommand(['--update' => true, '--date' => '2026-02-30']);
+        $tester = $this->runCommand(['--update' => true, '--no-baseline' => true, '--date' => '2026-02-30']);
 
         self::assertSame(1, $tester->getStatusCode());
         self::assertFileDoesNotExist($this->file());
     }
 
-    private function changeModel(): void
+    private function changeModel(string $task = 'Review by back office'): void
     {
-        file_put_contents($this->directory . '/bpmn/order.bpmn20.xml', BundleDirectory::bpmn([OrderProcessMigration::PROCESS => 'Review by back office']));
+        file_put_contents($this->directory . '/bpmn/order.bpmn20.xml', BundleDirectory::bpmn([OrderProcessMigration::PROCESS => $task]));
     }
 
     private function file(): string
