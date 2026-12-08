@@ -40,6 +40,54 @@ final class ModelVersionLockTest extends TestCase
         self::assertSame(ModelVersionLock::fingerprints($xml), ModelVersionLock::fingerprints($reformatted));
     }
 
+    /** @return iterable<string, array{string, string}> */
+    public static function changesThatDoNothing(): iterable
+    {
+        yield 'unused namespace' => ['targetNamespace="test">', 'xmlns:design="http://example.org/design" targetNamespace="test">'];
+        yield 're-indented' => ["\n    <userTask", "\n\t\t\t<userTask"];
+        yield 'comment' => ['<startEvent id="start"/>', '<!-- begin --><startEvent id="start"/>'];
+        yield 'collaboration' => ['<process id="a"', '<collaboration id="c"><participant id="p" processRef="a"/></collaboration><process id="a"'];
+        yield 'shared definitions reordered' => [
+            '<message id="m" name="paid"/><signal id="s" name="cancel"/>',
+            '<signal id="s" name="cancel"/><message id="m" name="paid"/>',
+        ];
+    }
+
+    #[DataProvider('changesThatDoNothing')]
+    public function testFingerprintIgnoresChangesTheEngineDoesNotSee(string $search, string $replace): void
+    {
+        $xml = str_replace('<process id="a"', '<message id="m" name="paid"/><signal id="s" name="cancel"/><process id="a"', BundleDirectory::bpmn(['a' => 'Review']));
+        $changed = str_replace($search, $replace, $xml);
+
+        self::assertNotSame($xml, $changed);
+        self::assertSame(ModelVersionLock::fingerprints($xml), ModelVersionLock::fingerprints($changed));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function sharedDefinitions(): iterable
+    {
+        yield 'message' => ['<message id="m" name="%s"/>'];
+        yield 'signal' => ['<signal id="s" name="%s"/>'];
+        yield 'error' => ['<error id="e" errorCode="%s"/>'];
+        yield 'escalation' => ['<escalation id="x" escalationCode="%s"/>'];
+        yield 'item definition' => ['<itemDefinition id="i" structureRef="%s"/>'];
+    }
+
+    #[DataProvider('sharedDefinitions')]
+    public function testFingerprintCoversTheDefinitionsAProcessReferences(string $definition): void
+    {
+        $with = static fn (string $value): string => str_replace(
+            '<process id="a"',
+            sprintf($definition, $value) . '<process id="a"',
+            BundleDirectory::bpmn(['a' => 'Review', 'b' => 'Review']),
+        );
+        $before = ModelVersionLock::fingerprints($with('old'));
+        $after = ModelVersionLock::fingerprints($with('new'));
+
+        self::assertNotSame($before['a'], $after['a']);
+        self::assertNotSame($before['b'], $after['b'], 'a definition at <definitions> level may be used by every process of the file');
+    }
+
     public function testTheSameProcessInTwoFilesIsAnError(): void
     {
         $directory = BundleDirectory::write(['one.bpmn20.xml' => BundleDirectory::bpmn(['a' => 'x']), 'two.bpmn20.xml' => BundleDirectory::bpmn(['a' => 'y'])]);

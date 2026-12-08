@@ -19,10 +19,16 @@ namespace Dmstr\Flowable\Migration;
  * The file is committed and travels inside every `.bar`, so each deployment
  * carries the model version of its definitions ({@see VersionFileResolver}).
  *
- * The fingerprint covers the canonical `<process>` element, not the file:
- * diagram layout (`bpmndi`) does not count, and two processes in one file
- * have one each. A changed fingerprint without a new version is a finding;
- * `flowable:process:versions --update` writes the new version.
+ * The fingerprint covers what the engine executes, not the file
+ * ({@see fingerprints()}): the `<process>` element plus the definitions it
+ * references (messages, signals, errors, escalations, item definitions),
+ * canonicalized so that formatting does not count. Diagram layout
+ * (`bpmndi`) does not count either, and two processes in one file have one
+ * fingerprint each. A changed fingerprint without a new version is a
+ * finding; `flowable:process:versions --update` writes the new version.
+ *
+ * The algorithm is part of the file format: changing it would report every
+ * committed fingerprint as a model change.
  *
  * `previous` records which version a change replaced, so a check can ask for
  * the migration between the two. A process without `previous` is new, or was
@@ -35,6 +41,8 @@ final readonly class ModelVersionLock
     public const string FILE = 'model-versions.json';
 
     private const string BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
+
+    private const string BPMNDI_NS = 'http://www.omg.org/spec/BPMN/20100524/DI';
 
     /**
      * @param array<string, array{version: ModelVersion, previous: ?ModelVersion, sha256: ?string}> $entries
@@ -103,6 +111,16 @@ final readonly class ModelVersionLock
     /**
      * Fingerprint per `<process>` of one BPMN document.
      *
+     * Each covers the `<process>` element and every other child of
+     * `<definitions>` except processes, `<collaboration>` and diagram
+     * interchange: a `<message>`, `<signal>`, `<error>`, `<escalation>` or
+     * `<itemDefinition>` is referenced by id from inside the process, and
+     * renaming one changes correlation or which error a boundary event
+     * catches. Elements are canonicalized with exclusive C14N, without
+     * comments and without whitespace-only text, so neither an unused
+     * namespace declaration nor re-indentation counts as a change; shared
+     * definitions are sorted, so their order does not count either.
+     *
      * @return array<string, string> process key => sha256
      *
      * @throws \UnexpectedValueException when the document is not XML
@@ -110,18 +128,45 @@ final readonly class ModelVersionLock
     public static function fingerprints(string $bpmnXml): array
     {
         $document = new \DOMDocument();
-        if (!@$document->loadXML($bpmnXml)) {
+        $document->preserveWhiteSpace = false;
+        if (!@$document->loadXML($bpmnXml) || null === $document->documentElement) {
             throw new \UnexpectedValueException('The BPMN document is not valid XML.');
         }
+
+        $processes = [];
+        $shared = [];
+        foreach ($document->documentElement->childNodes as $child) {
+            if (!$child instanceof \DOMElement) {
+                continue;
+            }
+            $bpmn = self::BPMN_NS === $child->namespaceURI;
+            if ($bpmn && 'process' === $child->localName) {
+                $processes[] = $child;
+            } elseif (!($bpmn && 'collaboration' === $child->localName) && self::BPMNDI_NS !== $child->namespaceURI) {
+                $shared[] = self::canonical($child);
+            }
+        }
+        sort($shared);
+
         $fingerprints = [];
-        foreach ($document->getElementsByTagNameNS(self::BPMN_NS, 'process') as $process) {
+        foreach ($processes as $process) {
             $key = $process->getAttribute('id');
             if ('' !== $key) {
-                $fingerprints[$key] = hash('sha256', (string) $process->C14N());
+                $fingerprints[$key] = hash('sha256', implode("\n", [self::canonical($process), ...$shared]));
             }
         }
 
         return $fingerprints;
+    }
+
+    private static function canonical(\DOMElement $element): string
+    {
+        $c14n = $element->C14N(true, false);
+        if (false === $c14n) {
+            throw new \UnexpectedValueException(sprintf('Cannot canonicalize <%s>.', $element->localName));
+        }
+
+        return $c14n;
     }
 
     /**
