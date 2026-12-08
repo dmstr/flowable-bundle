@@ -121,6 +121,23 @@ final class ProcessBundleDeployerTest extends TestCase
         self::assertSame(['deployment-name' => 'orders'], $calls[3][2]);
     }
 
+    public function testTheArchiveFileNameIsSanitizedTheDeploymentNameIsNot(): void
+    {
+        $bundle = ProcessBundle::fromDirectory($this->split(), 'order process/v2');
+        $calls = [];
+        $client = $this->createStub(FlowableClientInterface::class);
+        $client->method('listDeployments')->willReturn(['data' => []]);
+        $client->method('createDeployment')->willReturnCallback(static function (string $filename, string $content, array $fields) use (&$calls): array {
+            $calls[] = [$filename, $fields];
+
+            return ['id' => 'bar-1'];
+        });
+
+        $this->deployer()->deploy($client, $bundle, 'user-1');
+
+        self::assertSame([['order-process-v2.bar', ['deployment-name' => 'order process/v2']]], $calls);
+    }
+
     public function testEveryUploadIsAudited(): void
     {
         $logger = new class extends AbstractLogger {
@@ -239,6 +256,10 @@ final class ProcessBundleDeployerTest extends TestCase
         yield 'version file' => [ModelVersionLock::FILE];
         yield 'not flat' => ['sub/generated.json'];
         yield 'empty' => [''];
+        yield 'new BPMN' => ['generated.bpmn20.xml'];
+        yield 'new BPMN, upper case' => ['GENERATED.BPMN'];
+        yield 'new DMN' => ['generated.dmn.xml'];
+        yield 'new CMMN' => ['generated.cmmn'];
     }
 
     #[DataProvider('takenNames')]

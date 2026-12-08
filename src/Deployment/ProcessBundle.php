@@ -122,13 +122,21 @@ final class ProcessBundle
      * `.bar`, so the bundle needs BPMN to carry it, and it must not shadow
      * another resource, because the engine addresses resources by file name.
      *
+     * A model file is no generated resource: the engine would deploy it,
+     * but it has no fingerprint in the version file, so its changes would
+     * go unversioned. Models belong in the bundle directory.
+     *
      * @throws \LogicException on a bundle without BPMN, a name that is not a
-     *                         plain file name, or a name already taken
+     *                         plain file name, a model file name, or a name
+     *                         already taken
      */
     public function withGeneratedResource(string $filename, string $content): self
     {
         if ([] === $this->bpmnFiles) {
             throw new \LogicException(sprintf('%s has no process deployment to carry %s.', $this->name, $filename));
+        }
+        if (1 === preg_match('/\.(bpmn20\.xml|bpmn|bpmn\.xml|dmn|dmn\.xml|cmmn|cmmn\.xml)$/i', $filename)) {
+            throw new \LogicException(sprintf('Cannot add generated resource "%s" to %s: models belong in the bundle directory, where they are versioned.', $filename, $this->name));
         }
         if ('' === $filename || basename($filename) !== $filename || \in_array($filename, $this->resourceNames(), true)) {
             throw new \LogicException(sprintf('Cannot add generated resource "%s" to %s: the name is taken or not a plain file name.', $filename, $this->name));

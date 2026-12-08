@@ -91,7 +91,7 @@ final class ProcessBundleDeployer
         }
 
         if (null !== $archive) {
-            $filename = $bundle->name . '.bar';
+            $filename = BarArchive::fileName($bundle->name);
             $this->upload('deployment.upload', $actor, $bundle, $filename, $archive,
                 static fn (): array => $client->createDeployment($filename, $archive, ['deployment-name' => $bundle->name]));
             $report(sprintf('process engine: %s (%d resources)', $filename, \count($bundle->bpmnFiles()) + \count($bundle->generatedResources())));
