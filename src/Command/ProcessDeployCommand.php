@@ -77,6 +77,7 @@ final class ProcessDeployCommand extends AbstractFlowableCommand
                 $bundle->marker(),
             ));
 
+            $this->deployer->assertVersionFileMatches($bundle);
             if (true === $input->getOption('dry-run')) {
                 foreach ($bundle->files() as $file) {
                     $io->writeln('  · ' . basename($file));

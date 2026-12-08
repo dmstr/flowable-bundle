@@ -6,6 +6,7 @@ declare(strict_types=1);
 namespace Dmstr\Flowable\Deployment;
 
 use Dmstr\Flowable\Client\FlowableClientInterface;
+use Dmstr\Flowable\Migration\ModelVersionLock;
 use Dmstr\Flowable\Service\FlowableAuditLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -25,6 +26,11 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * the marker, so a failure in an earlier stage leaves no marker behind and
  * the next run retries everything. The price is a repeated DMN or event
  * upload on retry, which only creates an unused version.
+ *
+ * A bundle with a version file ({@see ModelVersionLock}) is only deployed
+ * when the file matches its models: a changed model under an old version
+ * would label the new definition with the version of the old one, and the
+ * migration runner would treat both as the same model.
  *
  * Every upload is written to the audit channel (via "cli").
  */
@@ -47,6 +53,8 @@ final class ProcessBundleDeployer
      *
      * @return bool true when something was deployed, false when the bundle was
      *              unchanged and nothing was sent
+     *
+     * @throws \RuntimeException when the version file does not match the models
      */
     public function deploy(
         FlowableClientInterface $client,
@@ -56,6 +64,7 @@ final class ProcessBundleDeployer
         ?callable $onProgress = null,
     ): bool {
         $report = $onProgress ?? static function (string $message): void {};
+        $this->assertVersionFileMatches($bundle);
 
         if (!$force && $this->isUnchanged($client, $bundle)) {
             return false;
@@ -89,6 +98,27 @@ final class ProcessBundleDeployer
         }
 
         return true;
+    }
+
+    /**
+     * @throws \RuntimeException listing every finding when the bundle's version
+     *                           file does not match its models
+     */
+    public function assertVersionFileMatches(ProcessBundle $bundle): void
+    {
+        $lock = ModelVersionLock::fromDirectory($bundle->directory);
+        if (null === $lock) {
+            return;
+        }
+        $findings = $lock->findings(ModelVersionLock::fingerprintsOfFiles($bundle->bpmnFiles()));
+        if ([] !== $findings) {
+            throw new \RuntimeException(sprintf(
+                "%s does not match the models of %s, nothing deployed:\n  %s\nRun flowable:process:versions --update and commit the file.",
+                ModelVersionLock::FILE,
+                $bundle->name,
+                implode("\n  ", $findings),
+            ));
+        }
     }
 
     /**

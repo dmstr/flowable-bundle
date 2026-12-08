@@ -65,7 +65,7 @@ final class VersionFileResolverTest extends TestCase
         $engine = (new FakeMigrationEngine())->deploy('orderProcess', 'def-1', 1)->withFile('def-1', $content);
 
         $this->expectException(\UnexpectedValueException::class);
-        $this->expectExceptionMessage('model-versions.json of deployment dep-def-1');
+        $this->expectExceptionMessage('Deployment dep-def-1: model-versions.json');
         (new VersionFileResolver())->definitions($engine->wire(self::createStub(FlowableClientInterface::class)), 'orderProcess');
     }
 }

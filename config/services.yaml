@@ -37,6 +37,7 @@ services:
             - '../src/Migration/InstanceResult.php'
             - '../src/Migration/MigrationReport.php'
             - '../src/Migration/Paging.php'
+            - '../src/Migration/ModelVersionLock.php'
             # Deployment value objects and helpers, built per run.
             - '../src/Deployment/ProcessBundle.php'
             - '../src/Deployment/GeneratedResource.php'

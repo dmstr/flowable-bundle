@@ -8,6 +8,7 @@ namespace Dmstr\Flowable\Tests\Deployment;
 use Dmstr\Flowable\Client\FlowableClientInterface;
 use Dmstr\Flowable\Deployment\ProcessBundle;
 use Dmstr\Flowable\Deployment\ProcessBundleDeployer;
+use Dmstr\Flowable\Migration\ModelVersionLock;
 use Dmstr\Flowable\Service\FlowableAuditLogger;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -235,6 +236,7 @@ final class ProcessBundleDeployerTest extends TestCase
     {
         yield 'model file' => ['order.bpmn20.xml'];
         yield 'DMN file' => ['discount.dmn'];
+        yield 'version file' => [ModelVersionLock::FILE];
         yield 'not flat' => ['sub/generated.json'];
         yield 'empty' => [''];
     }
@@ -265,6 +267,57 @@ final class ProcessBundleDeployerTest extends TestCase
 
         $bundle = ProcessBundle::fromDirectory($this->directories[] = BundleDirectory::write(['dmn/discount.dmn' => '<definitions/>']));
         self::assertTrue($this->deployer()->deploy($client, $bundle, null));
+    }
+
+    public function testAMatchingVersionFileTravelsInTheArchiveAndCountsTowardsTheMarker(): void
+    {
+        $directory = $this->split();
+        $before = ProcessBundle::fromDirectory($directory)->marker();
+        $lock = $this->writeLock($directory);
+        $bundle = ProcessBundle::fromDirectory($directory);
+
+        self::assertNotSame($before, $bundle->marker());
+        self::assertSame($lock, self::entries($bundle->archive(self::MARKER))[ModelVersionLock::FILE] ?? null);
+
+        $client = $this->createMock(FlowableClientInterface::class);
+        $client->method('listDeployments')->willReturn(['data' => []]);
+        $client->expects(self::once())->method('createDeployment')->willReturn([]);
+        self::assertTrue($this->deployer()->deploy($client, $bundle, null));
+    }
+
+    public function testAVersionFileThatDoesNotMatchTheModelsStopsTheDeploymentBeforeAnyUpload(): void
+    {
+        $directory = $this->split();
+        $this->writeLock($directory);
+        file_put_contents($directory . '/bpmn/order.bpmn20.xml', BundleDirectory::bpmn(['orderProcess' => 'Approve']));
+
+        $client = $this->createMock(FlowableClientInterface::class);
+        $client->expects(self::never())->method('listDeployments');
+        $client->expects(self::never())->method('createDmnDeployment');
+        $client->expects(self::never())->method('createEventDeployment');
+        $client->expects(self::never())->method('createDeployment');
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('orderProcess: the model changed, but model-versions.json still says 2026-12-10.1.');
+        $this->deployer()->deploy($client, ProcessBundle::fromDirectory($directory), null, true);
+    }
+
+    public function testTheVersionFileNameIsNoMarkerName(): void
+    {
+        $this->expectException(\LogicException::class);
+
+        ProcessBundle::fromDirectory($this->split())->archive(ModelVersionLock::FILE);
+    }
+
+    private function writeLock(string $directory): string
+    {
+        $bundle = ProcessBundle::fromDirectory($directory);
+        $json = ModelVersionLock::empty()
+            ->updated(ModelVersionLock::fingerprintsOfFiles($bundle->bpmnFiles()), new \DateTimeImmutable('2026-12-10'))
+            ->toJson();
+        file_put_contents($directory . '/' . ModelVersionLock::FILE, $json);
+
+        return $json;
     }
 
     private function deployer(): ProcessBundleDeployer

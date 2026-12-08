@@ -5,6 +5,8 @@ declare(strict_types=1);
 
 namespace Dmstr\Flowable\Deployment;
 
+use Dmstr\Flowable\Migration\ModelVersionLock;
+
 /**
  * One process bundle on disk: the model files of one deployment, grouped by
  * the engine repository that has to receive them.
@@ -27,6 +29,10 @@ namespace Dmstr\Flowable\Deployment;
  * ({@see withGeneratedResource()}): content built at deploy time and never
  * committed. They travel in the `.bar` and count towards the
  * {@see marker()}, so changed generated content is a changed bundle.
+ *
+ * A version file ({@see ModelVersionLock::FILE}) in the bundle root travels
+ * in the `.bar` as well and counts towards the marker, so every deployment
+ * carries the model version of its definitions.
  */
 final class ProcessBundle
 {
@@ -46,6 +52,7 @@ final class ProcessBundle
         private readonly array $dmnFiles,
         private readonly array $eventFiles,
         private readonly array $generatedResources = [],
+        private readonly ?string $versionFile = null,
     ) {
     }
 
@@ -72,6 +79,8 @@ final class ProcessBundle
             array_merge(self::matching($bpmnDirectory, '*.bpmn20.xml'), self::matching($bpmnDirectory, '*.schema.json')),
             self::matching(self::subdirectory($path, 'dmn'), '*.dmn'),
             array_merge(self::matching($eventDirectory, '*.event'), self::matching($eventDirectory, '*.channel')),
+            [],
+            is_file($path . '/' . ModelVersionLock::FILE) ? $path . '/' . ModelVersionLock::FILE : null,
         );
 
         if ([] === $bundle->files()) {
@@ -132,7 +141,14 @@ final class ProcessBundle
             $this->dmnFiles,
             $this->eventFiles,
             [...$this->generatedResources, $filename => $content],
+            $this->versionFile,
         );
+    }
+
+    /** Path of the bundle's version file, null when it has none. */
+    public function versionFile(): ?string
+    {
+        return $this->versionFile;
     }
 
     /** @return array<string, string> file name => content */
@@ -158,6 +174,9 @@ final class ProcessBundle
         foreach ($this->generatedResources as $filename => $content) {
             $entries[$filename] = hash('sha256', $content);
         }
+        if (null !== $this->versionFile) {
+            $entries[ModelVersionLock::FILE] = hash('sha256', self::read($this->versionFile));
+        }
         ksort($entries);
 
         $lines = '';
@@ -169,8 +188,8 @@ final class ProcessBundle
     }
 
     /**
-     * The `.bar` as bytes: BPMN, form schemas and generated resources, flat,
-     * plus the {@see marker()} under $markerResource.
+     * The `.bar` as bytes: BPMN, form schemas, the version file and generated
+     * resources, flat, plus the {@see marker()} under $markerResource.
      *
      * @throws \LogicException when $markerResource collides with a resource
      */
@@ -183,6 +202,9 @@ final class ProcessBundle
         $files = [];
         foreach ($this->bpmnFiles as $file) {
             $files[basename($file)] = self::read($file);
+        }
+        if (null !== $this->versionFile) {
+            $files[ModelVersionLock::FILE] = self::read($this->versionFile);
         }
 
         return BarArchive::pack([...$files, ...$this->generatedResources, $markerResource => $this->marker()]);
@@ -201,7 +223,9 @@ final class ProcessBundle
     /** @return list<string> */
     private function resourceNames(): array
     {
-        return [...array_map('basename', $this->files()), ...array_keys($this->generatedResources)];
+        // The version file name is reserved even without one: only the
+        // committed file may say which model version a deployment carries.
+        return [...array_map('basename', $this->files()), ...array_keys($this->generatedResources), ModelVersionLock::FILE];
     }
 
     private static function subdirectory(string $directory, string $name): string
