@@ -48,7 +48,7 @@ final class DeploymentBundleProcessor extends AbstractFlowableProcessor implemen
 
         $files = self::files(\is_array($body['files'] ?? null) ? $body['files'] : []);
         $deploymentName = (string) ($body['deploymentName'] ?? '');
-        $archiveName = self::archiveName($deploymentName);
+        $archiveName = BarArchive::fileName($deploymentName);
 
         $fields = ['deployment-name' => $deploymentName];
         foreach (['deploymentSource' => 'deployment-source', 'category' => 'category', 'tenantId' => 'tenantId'] as $argument => $field) {
@@ -132,14 +132,6 @@ final class DeploymentBundleProcessor extends AbstractFlowableProcessor implemen
         }
 
         return $out;
-    }
-
-    /** Archive file name derived from the deployment name; always ends in .bar. */
-    private static function archiveName(string $deploymentName): string
-    {
-        $stem = trim((string) preg_replace('/[^A-Za-z0-9._-]+/', '-', $deploymentName), '-.');
-
-        return ('' !== $stem ? $stem : 'bundle').'.bar';
     }
 }
 // - revised 2026-11-26 (shared upload file name rule, file count and size limits)

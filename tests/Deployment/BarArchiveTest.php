@@ -28,4 +28,11 @@ final class BarArchiveTest extends TestCase
             @unlink($path);
         }
     }
+
+    public function testFileNameIsAPlainFileNameEndingInBar(): void
+    {
+        self::assertSame('orders.bar', BarArchive::fileName('orders'));
+        self::assertSame('order-process-v2.bar', BarArchive::fileName('order process/v2'));
+        self::assertSame('bundle.bar', BarArchive::fileName('../'));
+    }
 }

@@ -15,6 +15,18 @@ namespace Dmstr\Flowable\Deployment;
 final class BarArchive
 {
     /**
+     * Archive file name for a deployment name, which may be free text: every
+     * run of characters outside `[A-Za-z0-9._-]` becomes `-`; always ends in
+     * `.bar`.
+     */
+    public static function fileName(string $deploymentName): string
+    {
+        $stem = trim((string) preg_replace('/[^A-Za-z0-9._-]+/', '-', $deploymentName), '-.');
+
+        return ('' !== $stem ? $stem : 'bundle') . '.bar';
+    }
+
+    /**
      * @param array<string, string> $files file name => content
      *
      * @throws \RuntimeException without ext-zip or when the archive cannot be written
