@@ -71,11 +71,20 @@ final class ProcessMigrateCommandTest extends ApiTestCase
     {
         $this->engine()->failWith(500, TestFlowableEngine::errorBody('Unknown property used in expression'), '/pi-1/migrate');
 
-        $tester = $this->runCommand([]);
+        $tester = $this->runCommand(['--acting-user' => 'operator']);
 
         self::assertSame(1, $tester->getStatusCode());
         self::assertStringContainsString('failed', $tester->getDisplay());
         self::assertStringContainsString('a new run picks them up', $tester->getDisplay());
+    }
+
+    public function testARealRunRequiresAnActingUser(): void
+    {
+        $tester = $this->runCommand([]);
+
+        self::assertSame(1, $tester->getStatusCode());
+        self::assertStringContainsString('--acting-user', $tester->getDisplay());
+        self::assertSame([], $this->engine()->requests, 'nothing sent, not even a read');
     }
 
     /** @param array<string, mixed> $input */

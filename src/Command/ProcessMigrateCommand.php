@@ -9,8 +9,10 @@ use Dmstr\Flowable\Client\FlowableClientLocator;
 use Dmstr\Flowable\Migration\InstanceOutcome;
 use Dmstr\Flowable\Migration\MigrationReport;
 use Dmstr\Flowable\Migration\MigrationRunner;
+use Dmstr\Flowable\Service\FlowableAuditLogger;
+use Dmstr\Flowable\Service\FlowableVariableMapper;
+use Dmstr\Flowable\Service\InputSchemaValidator;
 use Symfony\Component\Console\Attribute\AsCommand;
-use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -24,41 +26,46 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * affected instance and lists each finding with its reason, then without,
  * which migrates every instance that works and reports the rest. Exit code 1
  * whenever an instance is not migrated cleanly or a step has a finding.
+ *
+ * A real run writes, so it requires --acting-user like every write command;
+ * the dry run does not.
  */
 #[AsCommand(name: 'flowable:process:migrate', description: 'Migrate running process instances along the model migrations (--dry-run only validates)')]
-final class ProcessMigrateCommand extends Command
+final class ProcessMigrateCommand extends AbstractFlowableCommand
 {
     public function __construct(
-        private readonly FlowableClientLocator $locator,
+        FlowableClientLocator $locator,
+        InputSchemaValidator $validator,
+        FlowableVariableMapper $variableMapper,
+        FlowableAuditLogger $auditLogger,
         private readonly MigrationRunner $runner,
     ) {
-        parent::__construct();
+        parent::__construct($locator, $validator, $variableMapper, $auditLogger);
     }
 
     protected function configure(): void
     {
+        $this->addApiConfigurationOption();
+        $this->addOption('acting-user', 'u', InputOption::VALUE_REQUIRED, 'Acting za7 user UUID, recorded on the audit channel (required unless --dry-run)');
         $this
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Validate and report, write nothing')
-            ->addOption('instance', null, InputOption::VALUE_REQUIRED, 'Process only this instance; on a target version its follow-up steps run again')
-            ->addOption('api-configuration', 'c', InputOption::VALUE_REQUIRED, 'Active Flowable ApiConfiguration: first 8 characters or full UUID, lowercase')
-            ->addOption('acting-user', 'u', InputOption::VALUE_REQUIRED, 'Acting user, for the audit entries');
+            ->addOption('instance', null, InputOption::VALUE_REQUIRED, 'Process only this instance; on a target version its follow-up steps run again');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
         $dryRun = true === $input->getOption('dry-run');
-        $configuration = $input->getOption('api-configuration');
         $instance = $input->getOption('instance');
-        $actor = $input->getOption('acting-user');
 
         $io->title(sprintf('Migrate process instances (%s)', $dryRun ? 'dry run, nothing is written' : 'writing'));
         try {
+            $actor = $dryRun ? $this->actingUser($input) : $this->requireActingUser($input);
             $report = $this->runner->run(
-                $this->locator->resolve(null !== $configuration ? (string) $configuration : null),
+                $this->client($input),
                 $dryRun,
                 null !== $instance && '' !== $instance ? (string) $instance : null,
-                null !== $actor && '' !== $actor ? (string) $actor : null,
+                $actor,
             );
         } catch (\Throwable $e) {
             $io->error($e->getMessage());
