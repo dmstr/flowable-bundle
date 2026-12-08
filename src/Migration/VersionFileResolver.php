@@ -26,7 +26,7 @@ final class VersionFileResolver implements ModelVersionResolver
 
     private const int PAGE_SIZE = 100;
 
-    /** @var array<string, array<string, ModelVersion>> per deployment id; deployments never change */
+    /** @var array<string, array<string, ModelVersion>> per engine endpoint and deployment id; deployments never change */
     private array $files = [];
 
     public function definitions(FlowableClientInterface $client, string $processKey): array
@@ -47,7 +47,8 @@ final class VersionFileResolver implements ModelVersionResolver
     /** @return array<string, ModelVersion> */
     private function file(FlowableClientInterface $client, string $deploymentId): array
     {
-        return $this->files[$deploymentId] ??= self::parse($client->getDeploymentResource($deploymentId, self::FILE), $deploymentId);
+        // Two API configurations may point at different engines with the same deployment ids.
+        return $this->files[$client->getEndpoint() . "\0" . $deploymentId] ??= self::parse($client->getDeploymentResource($deploymentId, self::FILE), $deploymentId);
     }
 
     /** @return array<string, ModelVersion> */

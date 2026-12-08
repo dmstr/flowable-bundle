@@ -7,7 +7,10 @@ namespace Dmstr\Flowable\Migration;
 
 /**
  * A running instance as an `after` hook sees it: its ids and its variables
- * as the runner read them BEFORE the migration, with their engine types.
+ * AFTER the migration (renamed, converted, old names gone), with their
+ * engine types. A first run computes them from the state it read before the
+ * migration, a repair (`--instance`) from the current state, so a hook sees
+ * the same in both cases.
  */
 final readonly class MigratedInstance
 {

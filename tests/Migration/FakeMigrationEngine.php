@@ -35,6 +35,9 @@ final class FakeMigrationEngine
     /** @var array<string, string> instance id => method that throws for it */
     public array $failures = [];
 
+    /** @var array<string, true> instance ids whose `migrate` commits and then throws, like a timeout */
+    public array $timeouts = [];
+
     /** @var list<array{0: string, 1: string, 2: mixed}> method, instance id, payload */
     public array $calls = [];
 
@@ -148,6 +151,9 @@ final class FakeMigrationEngine
         $this->instances[$id]['definitionId'] = $document['toProcessDefinitionId'];
         foreach ($document['processInstanceVariables'] ?? [] as $name => $value) {
             $this->instances[$id]['variables'][$name] = ['value' => $value, 'type' => self::type($value)];
+        }
+        if (isset($this->timeouts[$id])) {
+            throw new \RuntimeException(sprintf('timeout while migrating %s', $id));
         }
     }
 

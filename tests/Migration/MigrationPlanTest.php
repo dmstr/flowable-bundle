@@ -56,13 +56,62 @@ final class MigrationPlanTest extends TestCase
             ['name' => 'dueDate', 'type' => 'date', 'value' => '2026-12-01T00:00:00.000+0000'],
         ], $change['setTyped']);
         self::assertSame(['result', 'due'], $change['delete']);
+        self::assertSame(['count' => 2, 'tags' => ['a', 'b'], 'same' => 'x', 'reviewResult' => 'notAssessable', 'dueDate' => '2026-12-01T00:00:00.000+0000'], $change['variables']);
+        self::assertSame(['count' => 'integer', 'tags' => 'json', 'same' => 'string', 'reviewResult' => 'string', 'dueDate' => 'date'], $change['types']);
+        self::assertSame([], $change['problems']);
+    }
+
+    public function testALongIsWrittenWithItsType(): void
+    {
+        $change = (new MigrationPlan())->rename('amount', 'total')->variableChange(['amount' => 5], ['amount' => 'long']);
+
+        self::assertSame([], $change['set'], 'through the document a small long would come back as integer');
+        self::assertSame([['name' => 'total', 'type' => 'long', 'value' => 5]], $change['setTyped']);
+    }
+
+    public function testARenameDoesNotOverwriteAnExistingNewName(): void
+    {
+        $plan = (new MigrationPlan())->rename('result', 'reviewResult')->convert('reviewResult', ['nb' => 'notAssessable']);
+
+        foreach ([false, true] as $repair) {
+            $change = $plan->variableChange(['result' => 'nb', 'reviewResult' => 'approved'], ['result' => 'string', 'reviewResult' => 'string'], $repair);
+
+            self::assertSame([], $change['set']);
+            self::assertSame(['result'], $change['delete']);
+            self::assertSame(['reviewResult' => 'approved'], $change['variables']);
+        }
+    }
+
+    public function testSerializableAndBinaryVariablesAreNotMoved(): void
+    {
+        $change = (new MigrationPlan())
+            ->rename('payload', 'data')
+            ->rename('blob', 'document')
+            ->convert('other', static fn (): string => 'x')
+            ->variableChange(['payload' => null, 'blob' => null, 'other' => null], ['payload' => 'serializable', 'blob' => 'binary', 'other' => 'serializable']);
+
+        self::assertSame([], $change['set']);
+        self::assertSame([], $change['delete'], 'deleting the old name would lose the data');
+        self::assertCount(3, $change['problems']);
+        self::assertStringContainsString('payload cannot be renamed to data: its type serializable', $change['problems'][0]);
+    }
+
+    public function testRepairReportsAConversionOfATypedValueItCannotRepeat(): void
+    {
+        $plan = (new MigrationPlan())->convert('due', static fn (string $v): string => $v . 'x')->convert('status', ['open' => 'OPEN']);
+
+        $change = $plan->variableChange(['due' => '2026-12-01', 'status' => 'open'], ['due' => 'date', 'status' => 'string'], repair: true);
+
+        self::assertSame([], $change['set']);
+        self::assertSame([], $change['setTyped']);
+        self::assertSame(['due (type date): its conversion cannot be repeated and may be missing; check its value by hand.'], $change['problems'], 'a string conversion ran atomically in migrate');
     }
 
     public function testValueMapLeavesUnknownValues(): void
     {
         $change = (new MigrationPlan())->convert('status', ['nb' => 'notAssessable'])->variableChange(['status' => 'ok'], ['status' => 'string']);
 
-        self::assertSame(['set' => [], 'setTyped' => [], 'delete' => []], $change);
+        self::assertSame([[], [], []], [$change['set'], $change['setTyped'], $change['delete']]);
     }
 
     public function testRepairConvertsOnlyRenamedValues(): void
@@ -76,6 +125,7 @@ final class MigrationPlanTest extends TestCase
 
         self::assertSame(['reviewResult' => 'notAssessable'], $change['set']);
         self::assertSame(['result'], $change['delete']);
-        self::assertSame(['set' => [], 'setTyped' => [], 'delete' => []], $plan->variableChange(['reviewResult' => 'notAssessable', 'status' => 'OPEN'], repair: true), 'nothing left to repair');
+        $nothing = $plan->variableChange(['reviewResult' => 'notAssessable', 'status' => 'OPEN'], repair: true);
+        self::assertSame([[], [], [], []], [$nothing['set'], $nothing['setTyped'], $nothing['delete'], $nothing['problems']], 'nothing left to repair');
     }
 }

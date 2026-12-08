@@ -27,8 +27,17 @@ final class MigrationPlan
         'inSubProcessOfCallActivityId', 'inParentProcessOfCallActivityId',
     ];
 
-    /** Types a JSON value in `processInstanceVariables` keeps unchanged. */
-    private const array JSON_TYPES = ['string', 'integer', 'long', 'double', 'boolean'];
+    /**
+     * Types a JSON value in `processInstanceVariables` keeps unchanged. Not
+     * `long`: a small number would come back as `integer`.
+     */
+    private const array JSON_TYPES = ['string', 'integer', 'double', 'boolean'];
+
+    /**
+     * Types whose value the instance list does not carry (only a `valueUrl`),
+     * so a rename or conversion would write `null` and lose the data.
+     */
+    private const array UNMOVABLE_TYPES = ['serializable', 'binary'];
 
     /** @var array<string, array{toActivityId: string, options: array<string, mixed>}> */
     private array $activities = [];
@@ -128,23 +137,32 @@ final class MigrationPlan
      *
      * - `set`: values whose type JSON carries; the engine writes them during
      *   `migrate` (`processInstanceVariables`).
-     * - `setTyped`: every other value (`date`, `json`, ...) and every array,
-     *   written with its type right after `migrate`. Through the migration
-     *   document a date would become a `string` and an array `serializable`.
+     * - `setTyped`: every other value (`date`, `json`, `long`, ...) and every
+     *   array, written with its type right after `migrate`. Through the
+     *   migration document a date would become a `string` and an array
+     *   `serializable`.
      * - `delete`: old names of renamed variables.
+     * - `variables`, `types`: the variables after the change, as the `after`
+     *   hooks see them.
+     * - `problems`: what this plan cannot do for the instance. A rename or
+     *   conversion of a `serializable` or `binary` variable is left out (the
+     *   instance list carries no value for it); the runner skips the instance.
      *
      * A set value keeps the type of its source (for a rename the type of the
-     * old name); an array is always `json`.
+     * old name); an array is always `json`. When the new name of a rename
+     * already exists, its value stays and only the old name is deleted.
      *
-     * With $repair the instance is already on the target version: only
-     * renames whose old name still exists are applied again (with the
-     * conversions of their new name), since a conversion of a value that
-     * was not renamed cannot tell whether it already ran.
+     * With $repair the instance is already on the target version: renames
+     * whose old name still exists are applied again (with the conversions of
+     * their new name). A conversion of a value that was not renamed is not
+     * repeated, since it cannot tell whether it already ran; if its value
+     * would have been written after `migrate` (a type JSON does not carry),
+     * that write may have failed, which is reported as a problem.
      *
      * @param array<string, mixed>   $variables before
      * @param array<string, ?string> $types     before, name => engine type
      *
-     * @return array{set: array<string, mixed>, setTyped: list<array{name: string, type: string, value: mixed}>, delete: list<string>}
+     * @return array{set: array<string, mixed>, setTyped: list<array{name: string, type: string, value: mixed}>, delete: list<string>, variables: array<string, mixed>, types: array<string, ?string>, problems: list<string>}
      */
     public function variableChange(array $variables, array $types = [], bool $repair = false): array
     {
@@ -152,35 +170,62 @@ final class MigrationPlan
         $source = array_combine(array_keys($variables), array_keys($variables));
         $renamed = [];
         $delete = [];
+        $problems = [];
         foreach ($this->renames as [$old, $new]) {
-            if (\array_key_exists($old, $after)) {
+            if (!\array_key_exists($old, $after)) {
+                continue;
+            }
+            if (\in_array($types[$source[$old]] ?? null, self::UNMOVABLE_TYPES, true)) {
+                $problems[] = sprintf('%s cannot be renamed to %s: its type %s carries no value in the instance list.', $old, $new, $types[$source[$old]]);
+                continue;
+            }
+            if (!\array_key_exists($new, $after)) {
                 $after[$new] = $after[$old];
                 $source[$new] = $source[$old];
-                unset($after[$old], $source[$old]);
                 $renamed[$new] = true;
-                $delete[] = $old;
             }
+            unset($after[$old], $source[$old]);
+            $delete[] = $old;
         }
         foreach ($this->conversions as [$name, $conversion]) {
-            if (\array_key_exists($name, $after) && (!$repair || isset($renamed[$name]))) {
-                $after[$name] = $conversion($after[$name]);
+            if (!\array_key_exists($name, $after)) {
+                continue;
             }
+            $type = $types[$source[$name]] ?? null;
+            if (\in_array($type, self::UNMOVABLE_TYPES, true)) {
+                $problems[] = sprintf('%s cannot be converted: its type %s carries no value in the instance list.', $name, $type);
+                continue;
+            }
+            if ($repair && !isset($renamed[$name])) {
+                if (!self::carriedByJson($after[$name], $type)) {
+                    $problems[] = sprintf('%s (type %s): its conversion cannot be repeated and may be missing; check its value by hand.', $name, $type);
+                }
+                continue;
+            }
+            $after[$name] = $conversion($after[$name]);
         }
 
         $set = [];
         $setTyped = [];
+        $afterTypes = [];
         foreach ($after as $name => $value) {
+            $type = \is_array($value) ? 'json' : ($types[$source[$name]] ?? null);
+            $afterTypes[$name] = $type;
             if (\array_key_exists($name, $variables) && $variables[$name] === $value) {
                 continue;
             }
-            $type = \is_array($value) ? 'json' : ($types[$source[$name]] ?? null);
-            if (null === $type || null === $value || \in_array($type, self::JSON_TYPES, true)) {
+            if (self::carriedByJson($value, $type)) {
                 $set[$name] = $value;
             } else {
-                $setTyped[] = ['name' => $name, 'type' => $type, 'value' => $value];
+                $setTyped[] = ['name' => $name, 'type' => (string) $type, 'value' => $value];
             }
         }
 
-        return ['set' => $set, 'setTyped' => $setTyped, 'delete' => $delete];
+        return ['set' => $set, 'setTyped' => $setTyped, 'delete' => $delete, 'variables' => $after, 'types' => $afterTypes, 'problems' => $problems];
+    }
+
+    private static function carriedByJson(mixed $value, ?string $type): bool
+    {
+        return !\is_array($value) && (null === $type || null === $value || \in_array($type, self::JSON_TYPES, true));
     }
 }
