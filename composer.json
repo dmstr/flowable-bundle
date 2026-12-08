@@ -52,7 +52,8 @@
     },
     "suggest": {
         "mcp/sdk": "Required by symfony/mcp-bundle; provides the MCP server runtime that API Platform's McpTool handler runs on.",
-        "symfony/mcp-bundle": "Serves the bundle's McpTool operations as MCP tools (enable them via dmstr_flowable.mcp.read / mcp.write / mcp.deploy)."
+        "symfony/mcp-bundle": "Serves the bundle's McpTool operations as MCP tools (enable them via dmstr_flowable.mcp.read / mcp.write / mcp.deploy).",
+        "ext-zip": "Required by flowable:process:deploy and the MCP tool flowable_deploy_bundle to build .bar archives."
     },
     "autoload": {
         "psr-4": {
