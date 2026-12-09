@@ -147,6 +147,8 @@ final class MigrationPlan
      * - `problems`: what this plan cannot do for the instance. A rename or
      *   conversion of a `serializable` or `binary` variable is left out (the
      *   instance list carries no value for it); the runner skips the instance.
+     * - `notes`: what the change did differently from the plan without losing
+     *   data, such as a rename whose new name already exists.
      *
      * A set value keeps the type of its source (for a rename the type of the
      * old name); an array is always `json`. When the new name of a rename
@@ -156,13 +158,14 @@ final class MigrationPlan
      * whose old name still exists are applied again (with the conversions of
      * their new name). A conversion of a value that was not renamed is not
      * repeated, since it cannot tell whether it already ran; if its value
-     * would have been written after `migrate` (a type JSON does not carry),
-     * that write may have failed, which is reported as a problem.
+     * would have been written after `migrate` (a type JSON does not carry)
+     * and the conversion would still change it, that write may have failed,
+     * which is reported as a problem.
      *
      * @param array<string, mixed>   $variables before
      * @param array<string, ?string> $types     before, name => engine type
      *
-     * @return array{set: array<string, mixed>, setTyped: list<array{name: string, type: string, value: mixed}>, delete: list<string>, variables: array<string, mixed>, types: array<string, ?string>, problems: list<string>}
+     * @return array{set: array<string, mixed>, setTyped: list<array{name: string, type: string, value: mixed}>, delete: list<string>, variables: array<string, mixed>, types: array<string, ?string>, problems: list<string>, notes: list<string>}
      */
     public function variableChange(array $variables, array $types = [], bool $repair = false): array
     {
@@ -171,6 +174,7 @@ final class MigrationPlan
         $renamed = [];
         $delete = [];
         $problems = [];
+        $notes = [];
         foreach ($this->renames as [$old, $new]) {
             if (!\array_key_exists($old, $after)) {
                 continue;
@@ -183,6 +187,8 @@ final class MigrationPlan
                 $after[$new] = $after[$old];
                 $source[$new] = $source[$old];
                 $renamed[$new] = true;
+            } else {
+                $notes[] = sprintf('%s and %s both existed: %s kept its value, %s was deleted.', $old, $new, $new, $old);
             }
             unset($after[$old], $source[$old]);
             $delete[] = $old;
@@ -197,7 +203,7 @@ final class MigrationPlan
                 continue;
             }
             if ($repair && !isset($renamed[$name])) {
-                if (!self::carriedByJson($after[$name], $type)) {
+                if (!self::carriedByJson($after[$name], $type) && $conversion($after[$name]) !== $after[$name]) {
                     $problems[] = sprintf('%s (type %s): its conversion cannot be repeated and may be missing; check its value by hand.', $name, $type);
                 }
                 continue;
@@ -221,7 +227,7 @@ final class MigrationPlan
             }
         }
 
-        return ['set' => $set, 'setTyped' => $setTyped, 'delete' => $delete, 'variables' => $after, 'types' => $afterTypes, 'problems' => $problems];
+        return ['set' => $set, 'setTyped' => $setTyped, 'delete' => $delete, 'variables' => $after, 'types' => $afterTypes, 'problems' => $problems, 'notes' => $notes];
     }
 
     private static function carriedByJson(mixed $value, ?string $type): bool

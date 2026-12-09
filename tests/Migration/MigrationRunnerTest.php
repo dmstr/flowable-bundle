@@ -245,6 +245,7 @@ final class MigrationRunnerTest extends TestCase
         $report = $this->execute([$migration], instance: 'a');
 
         self::assertSame(['a' => 'repaired'], self::outcomes($report));
+        self::assertSame(['result and reviewResult both existed: reviewResult kept its value, result was deleted.'], $report->results()[0]->messages);
         self::assertSame(['delete:a'], $this->engine->callNames());
         self::assertSame(['reviewResult' => ['value' => 'approved', 'type' => 'string']], $this->engine->variablesOf('a'));
     }
@@ -282,7 +283,19 @@ final class MigrationRunnerTest extends TestCase
 
         self::assertSame(['timeout' => 'incomplete', 'rejected' => 'failed'], self::outcomes($report));
         self::assertStringContainsString('but the instance is on the target version', $report->results()[0]->messages[1]);
+        self::assertStringContainsString('run --instance timeout', $report->results()[0]->messages[1]);
         self::assertSame(0, $hooks);
+    }
+
+    public function testMigrateErrorReadsOnlyTheRowOfItsOwnInstance(): void
+    {
+        $this->engine->start('other', 'def-v1')->start('a', 'def-initial');
+        $this->engine->failures['a'] = 'migrate';
+        $this->engine->ignoresIdFilter = true;
+
+        $report = $this->execute([self::migration('initial', self::V1)]);
+
+        self::assertSame(['a' => 'failed'], self::outcomes($report), 'the first row belongs to another instance on the target version');
     }
 
     public function testMigrateErrorWithAnUnreadableInstanceIsIncomplete(): void

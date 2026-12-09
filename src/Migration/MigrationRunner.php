@@ -233,7 +233,7 @@ final readonly class MigrationRunner
         // From here on the instance is on the target version.
         $problems = $this->followUp($client, $name, $plan, $instance, $change, $change['setTyped'], $actor);
 
-        return $this->result($step, $name, $instance, [] === $problems ? InstanceOutcome::Migrated : InstanceOutcome::Incomplete, $problems);
+        return $this->result($step, $name, $instance, [] === $problems ? InstanceOutcome::Migrated : InstanceOutcome::Incomplete, [...$problems, ...$change['notes']]);
     }
 
     private function repair(FlowableClientInterface $client, int $step, string $name, MigrationPlan $plan, MigratedInstance $instance, bool $dryRun, ?string $actor): InstanceResult
@@ -249,7 +249,7 @@ final readonly class MigrationRunner
         }
         $problems = [...$change['problems'], ...$this->followUp($client, $name, $plan, $instance, $change, $typed, $actor)];
 
-        return $this->result($step, $name, $instance, [] === $problems ? InstanceOutcome::Repaired : InstanceOutcome::Incomplete, $problems);
+        return $this->result($step, $name, $instance, [] === $problems ? InstanceOutcome::Repaired : InstanceOutcome::Incomplete, [...$problems, ...$change['notes']]);
     }
 
     /**
@@ -264,13 +264,17 @@ final readonly class MigrationRunner
         $message = 'migrate answered with an error: ' . self::text($error);
         try {
             $rows = $client->listProcessInstances(['id' => $instance->processInstanceId]);
-            $row = \is_array($rows['data'] ?? null) ? ($rows['data'][0] ?? null) : null;
-            $definitionId = \is_array($row) ? ($row['processDefinitionId'] ?? null) : null;
+            $definitionId = null;
+            foreach (\is_array($rows['data'] ?? null) ? $rows['data'] : [] as $row) {
+                if (\is_array($row) && ($row['id'] ?? null) === $instance->processInstanceId) {
+                    $definitionId = $row['processDefinitionId'] ?? null;
+                }
+            }
         } catch (\Throwable $e) {
             return $this->result($step, $name, $instance, InstanceOutcome::Incomplete, [$message, 'the instance could not be read again (' . self::text($e) . '): check its version, then run --instance']);
         }
         if ($targetId === $definitionId) {
-            return $this->result($step, $name, $instance, InstanceOutcome::Incomplete, [$message, 'but the instance is on the target version: its follow-up steps did not run']);
+            return $this->result($step, $name, $instance, InstanceOutcome::Incomplete, [$message, sprintf('but the instance is on the target version: its follow-up steps did not run; run --instance %s', $instance->processInstanceId)]);
         }
 
         return $this->result($step, $name, $instance, InstanceOutcome::Failed, [$message]);

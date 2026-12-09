@@ -38,6 +38,9 @@ final class FakeMigrationEngine
     /** @var array<string, true> instance ids whose `migrate` commits and then throws, like a timeout */
     public array $timeouts = [];
 
+    /** Answers a query by id with every instance, as an engine that ignores the filter would. */
+    public bool $ignoresIdFilter = false;
+
     /** @var list<array{0: string, 1: string, 2: mixed}> method, instance id, payload */
     public array $calls = [];
 
@@ -120,7 +123,7 @@ final class FakeMigrationEngine
     {
         $rows = [];
         foreach ($this->instances as $id => $instance) {
-            if ($instance['definitionId'] !== ($query['processDefinitionId'] ?? $instance['definitionId']) || (isset($query['id']) && $query['id'] !== $id)) {
+            if ($instance['definitionId'] !== ($query['processDefinitionId'] ?? $instance['definitionId']) || (!$this->ignoresIdFilter && isset($query['id']) && $query['id'] !== $id)) {
                 continue;
             }
             $variables = [];
