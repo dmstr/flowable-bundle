@@ -322,21 +322,46 @@ final class MigrationRunnerTest extends TestCase
         ], $report->results()[0]->messages);
     }
 
-    public function testInstanceOptionOnAChainMigratesInsteadOfRepairingTheEarlierStep(): void
+    public function testInstanceOptionOnAChainRepairsTheEarlierStepThenMigratesOnward(): void
     {
-        $this->engine->deploy(self::PROCESS, 'def-v2', 3, self::V2)->start('a', 'def-v1');
+        $this->engine->deploy(self::PROCESS, 'def-v2', 3, self::V2)->start('a', 'def-initial');
         $firstHooks = 0;
-        $first = self::migration('initial', self::V1, static function (MigrationPlan $plan) use (&$firstHooks): void {
-            $plan->after(static function () use (&$firstHooks): void {
+        $failing = true;
+        $first = self::migration('initial', self::V1, static function (MigrationPlan $plan) use (&$firstHooks, &$failing): void {
+            $plan->after(static function () use (&$firstHooks, &$failing): void {
                 ++$firstHooks;
+                if ($failing) {
+                    throw new \RuntimeException('hook');
+                }
             });
         });
+        $migrations = [$first, self::migration(self::V1, self::V2)];
+
+        $report = $this->execute($migrations);
+        self::assertSame(['a' => 'incomplete'], self::outcomes($report));
+        self::assertSame('def-v1', $this->engine->definitionOf('a'));
+
+        $failing = false;
+        $report = $this->execute($migrations, instance: 'a');
+
+        self::assertSame(2, $firstHooks, 'the hook of initial -> V1 runs again before V1 -> V2');
+        self::assertSame('repaired', $report->results(0)[0]->outcome->value);
+        self::assertSame('migrated', $report->results(1)[0]->outcome->value);
+        self::assertSame('def-v2', $this->engine->definitionOf('a'));
+    }
+
+    public function testAChainStopsWhenTheRepairOfTheEarlierStepEndsIncomplete(): void
+    {
+        $this->engine->deploy(self::PROCESS, 'def-v2', 3, self::V2)->start('a', 'def-v1');
+        $first = self::migration('initial', self::V1, static fn (MigrationPlan $plan) => $plan->after(static function (): void {
+            throw new \RuntimeException('hook');
+        }));
 
         $report = $this->execute([$first, self::migration(self::V1, self::V2)], instance: 'a');
 
-        self::assertSame(0, $firstHooks);
-        self::assertSame(['a' => 'migrated'], self::outcomes($report));
-        self::assertSame('def-v2', $this->engine->definitionOf('a'));
+        self::assertSame('incomplete', $report->results(0)[0]->outcome->value);
+        self::assertSame([], $report->results(1));
+        self::assertSame('def-v1', $this->engine->definitionOf('a'));
     }
 
     public function testTwoMigrationsFromTheSameVersionAreAFindingAndNeitherRuns(): void

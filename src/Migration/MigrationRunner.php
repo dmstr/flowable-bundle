@@ -32,8 +32,10 @@ use Dmstr\Flowable\Service\FlowableAuditLogger;
  * taken into a later step of the same run.
  *
  * With an instance id only that instance is processed. If it is already on
- * the target version of a step and that version is not the source of a
- * later step, the follow-up steps of that step run again (repair).
+ * the target version of a step, the follow-up steps of that step run again
+ * (repair); the runner cannot tell an instance that is regularly on that
+ * version from one a run left incomplete there. A later step then migrates
+ * it onward, unless the repair ended incomplete.
  *
  * Two migrations of one process from the same version are a finding; neither
  * runs.
@@ -56,13 +58,7 @@ final readonly class MigrationRunner
         $report = new MigrationReport($dryRun);
         $definitions = [];
         $blocked = [];
-        $steps = $this->steps($report);
-        $sources = [];
-        foreach ($steps as [$migration, $from]) {
-            $sources[$migration->process()][] = (string) $from;
-        }
-
-        foreach ($steps as [$migration, $from, $to]) {
+        foreach ($this->steps($report) as [$migration, $from, $to]) {
             $name = $migration::class;
             $process = $migration->process();
             $step = $report->step($name, $process, (string) $from, (string) $to);
@@ -102,7 +98,7 @@ final readonly class MigrationRunner
                 }
                 if (\in_array($definitionId, $sourceIds, true)) {
                     $result = $this->migrate($client, $step, $name, $plan, $targetId, $instance, $dryRun, $actor);
-                } elseif (null !== $instanceId && !\in_array((string) $to, $sources[$process], true)) {
+                } elseif (null !== $instanceId) {
                     $result = $this->repair($client, $step, $name, $plan, $instance, $dryRun, $actor);
                 } else {
                     continue;
