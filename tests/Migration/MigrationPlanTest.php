@@ -107,6 +107,15 @@ final class MigrationPlanTest extends TestCase
         self::assertSame(['due (type date): its conversion cannot be repeated and may be missing; check its value by hand.'], $change['problems'], 'a string conversion ran atomically in migrate');
     }
 
+    public function testRepairDoesNotReportAConversionThatWouldChangeNothing(): void
+    {
+        $plan = (new MigrationPlan())->convert('due', static fn (string $v): string => substr($v, 0, 10) . 'T12:00:00.000+0000');
+
+        $change = $plan->variableChange(['due' => '2026-12-01T12:00:00.000+0000'], ['due' => 'date'], repair: true);
+
+        self::assertSame([], $change['problems']);
+    }
+
     public function testValueMapLeavesUnknownValues(): void
     {
         $change = (new MigrationPlan())->convert('status', ['nb' => 'notAssessable'])->variableChange(['status' => 'ok'], ['status' => 'string']);
