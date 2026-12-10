@@ -75,9 +75,15 @@ final readonly class MigrationRunner
                 continue;
             }
 
+            $sourceIds = array_values(array_map(static fn (ProcessDefinitionVersion $d): string => $d->id, array_filter($definitions[$process], static fn (ProcessDefinitionVersion $d): bool => $d->modelVersion->equals($from))));
             $targets = array_values(array_filter($definitions[$process], static fn (ProcessDefinitionVersion $d): bool => $d->modelVersion->equals($to)));
             if ([] === $targets) {
-                $report->finding(sprintf('%s: target version %s of %s is not deployed.', $name, $to, $process));
+                // A finding only while instances wait on the source version: a fresh
+                // environment never deployed the earlier versions of a chain, and a step
+                // nobody needs must not fail every later run.
+                if ([] !== $this->collect($client, $process, $sourceIds, $instanceId)) {
+                    $report->finding(sprintf('%s: target version %s of %s is not deployed.', $name, $to, $process));
+                }
                 continue;
             }
             $plan = new MigrationPlan();
@@ -88,7 +94,6 @@ final readonly class MigrationRunner
                 continue;
             }
             $targetId = $targets[0]->id;
-            $sourceIds = array_values(array_map(static fn (ProcessDefinitionVersion $d): string => $d->id, array_filter($definitions[$process], static fn (ProcessDefinitionVersion $d): bool => $d->modelVersion->equals($from))));
             // Instances on the target version matter only for a repair of one instance.
             $targetIds = null === $instanceId ? [] : array_map(static fn (ProcessDefinitionVersion $d): string => $d->id, $targets);
 
