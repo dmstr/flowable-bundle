@@ -28,6 +28,15 @@ services:
             # results, never resolved from the container.
             - '../src/Worker/ExternalWorkerJob.php'
             - '../src/Worker/ExternalWorkerOutcome.php'
+            # Migration value objects: built by the runner, never resolved from
+            # the container.
+            - '../src/Migration/ModelVersion.php'
+            - '../src/Migration/MigrationPlan.php'
+            - '../src/Migration/MigratedInstance.php'
+            - '../src/Migration/ProcessDefinitionVersion.php'
+            - '../src/Migration/InstanceResult.php'
+            - '../src/Migration/MigrationReport.php'
+            - '../src/Migration/Paging.php'
             # Wired explicitly as flowable.input_schema_resolver below.
             - '../src/Schema/InputSchemaFileResolver.php'
             # The central MCP tool input validation: a provider decorator
@@ -174,6 +183,14 @@ services:
         decoration_on_invalid: ignore
         arguments:
             $decorated: '@.inner'
+
+    # The migration runner reads the application's ModelMigration services
+    # (tagged by autoconfigure) and resolves model versions from the version
+    # file of each deployment. Both are interfaces, so an application can
+    # replace them.
+    Dmstr\Flowable\Migration\MigrationSource: '@Dmstr\Flowable\Migration\TaggedMigrationSource'
+    Dmstr\Flowable\Migration\ModelVersionResolver: '@Dmstr\Flowable\Migration\VersionFileResolver'
+
 # - revised 2026-10-08 (MCP tool input schema factory)
 # - revised 2026-10-09 (mcp.deploy switch)
 # - revised 2026-10-28 (flowable:* permission tags)

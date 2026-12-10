@@ -70,6 +70,9 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  *     (autowired and autoconfigured like an application's, no tag, no
  *     attribute), and the public alias {@see self::WORKER_HANDLER_REGISTRY}
  *     of the handler registry, so a test can read the topics it collected;
+ *   - `model_migrations`: classes registered as plain services (autowired
+ *     and autoconfigured like an application's), so the bundle's tagged
+ *     migration source picks them up;
  *   - `hydra_prefix`: API Platform's `serializer.hydra_prefix` (not set
  *     otherwise, so the Hydra keys carry no `hydra:` prefix).
  *   A kernel with options gets its own environment name, the given one plus
@@ -108,7 +111,7 @@ final class TestKernel extends Kernel
     /** Public alias of the handler registry, set by the `external_worker_handlers` option */
     public const string WORKER_HANDLER_REGISTRY = 'test.flowable.external_worker_handler_registry';
 
-    private const array OPTIONS = ['mcp', 'parameters', 'use_symfony_listeners', 'api_platform_mcp', 'mcp_fixtures', 'external_worker_handlers', 'hydra_prefix'];
+    private const array OPTIONS = ['mcp', 'parameters', 'use_symfony_listeners', 'api_platform_mcp', 'mcp_fixtures', 'external_worker_handlers', 'model_migrations', 'hydra_prefix'];
 
     /** The environment given to the constructor, without the options hash */
     private readonly string $variantOf;
@@ -117,7 +120,7 @@ final class TestKernel extends Kernel
     private static array $clearedNonDebugDirs = [];
 
     /**
-     * @param array{mcp?: array<string, mixed>, parameters?: array<string, mixed>, use_symfony_listeners?: bool, api_platform_mcp?: bool, mcp_fixtures?: bool, external_worker_handlers?: list<class-string>, hydra_prefix?: bool} $options
+     * @param array{mcp?: array<string, mixed>, parameters?: array<string, mixed>, use_symfony_listeners?: bool, api_platform_mcp?: bool, mcp_fixtures?: bool, external_worker_handlers?: list<class-string>, model_migrations?: list<class-string>, hydra_prefix?: bool} $options
      *        see the class docblock; [] is the plain kernel of the environment
      */
     public function __construct(string $environment, bool $debug, private readonly array $options = [])
@@ -326,6 +329,10 @@ final class TestKernel extends Kernel
                 $services->set($handler);
             }
             $services->alias(self::WORKER_HANDLER_REGISTRY, ExternalWorkerHandlerRegistry::class)->public();
+        }
+
+        foreach ($this->options['model_migrations'] ?? [] as $migration) {
+            $services->set($migration);
         }
 
         if ($this->hasPermissionVoter()) {
