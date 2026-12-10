@@ -168,6 +168,16 @@ final class MigrationRunnerTest extends TestCase
         self::assertSame([], $this->engine->calls);
     }
 
+    public function testTargetVersionNotDeployedIsNoFindingWithoutInstancesOnTheSource(): void
+    {
+        // A fresh environment: only a later version is deployed, nothing runs on the source.
+        $report = $this->execute([self::migration('initial', self::V2)]);
+
+        self::assertSame([], $report->results());
+        self::assertSame([], $report->findings());
+        self::assertFalse($report->hasProblems());
+    }
+
     public function testInvalidVersionsAreFindings(): void
     {
         $report = $this->execute([self::migration('1', self::V1), self::migration(self::V1, self::V1), self::migration(self::V1, 'initial')]);
