@@ -126,6 +126,25 @@ final class ProcessVersionsCommandTest extends ApiTestCase
         self::assertSame(0, $tester->getStatusCode(), 'once the file exists, no choice is needed: ' . $tester->getDisplay());
     }
 
+    public function testAProcessNewToAnExistingFileNeedsABaselineChoice(): void
+    {
+        $this->runCommand(['--update' => true, '--baseline' => true]);
+        $before = (string) file_get_contents($this->file());
+        file_put_contents($this->directory . '/bpmn/order.bpmn20.xml', BundleDirectory::bpmn([
+            OrderProcessMigration::PROCESS => 'Review',
+            'invoiceProcess' => 'Pay',
+        ]));
+
+        $tester = $this->runCommand(['--update' => true]);
+        self::assertSame(1, $tester->getStatusCode());
+        self::assertStringContainsString('invoiceProcess is new to model-versions.json', $tester->getDisplay());
+        self::assertSame($before, file_get_contents($this->file()));
+
+        $tester = $this->runCommand(['--update' => true, '--baseline' => true]);
+        self::assertSame(0, $tester->getStatusCode(), $tester->getDisplay());
+        self::assertSame('initial', (string) $this->lock()->version('invoiceProcess'));
+    }
+
     public function testOutsideGitASecondUpdateCountsUpUnlessAmended(): void
     {
         $this->runCommand(['--update' => true, '--baseline' => true]);

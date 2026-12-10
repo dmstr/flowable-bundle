@@ -411,7 +411,7 @@ Findings: a model changed without a new version, a process missing from the file
 
 **One version per change.** Commit the file with the model change. `--update` compares the file with the one in git `HEAD`: a process whose version is not in `HEAD` yet was already counted up for this change, so a further edit before the commit keeps that version and only refreshes the fingerprint. Counting up twice would put a version into the chain that no deployment ever carries, and the instances on the version before it could not be migrated. Outside a git checkout, or when git refuses the repository (e.g. "dubious ownership" in a container), every run counts up and the command says so; `--amend` then keeps the versions of changed processes. `initial` is never kept: it names the model deployed before the file existed.
 
-**The first file needs a choice.** Without a file, `--update` requires `--baseline` or `--no-baseline`. With the wrong one, the first change of an already deployed process asks for no migration, and its instances stay behind unnoticed.
+**A new process needs a choice.** Without a file, or when a process is new to it, `--update` requires `--baseline` or `--no-baseline`. With the wrong one, the first change of an already deployed process asks for no migration, and its instances stay behind unnoticed.
 
 ### Deploying a process bundle
 

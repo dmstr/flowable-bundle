@@ -41,9 +41,10 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * repository, every run counts up and the command says so; `--amend` keeps
  * the versions of changed processes and only refreshes their fingerprints.
  *
- * The first `--update`, when the file does not exist yet, needs a choice:
- * `--baseline` gives every process the version `initial`, for processes that
- * are deployed since before the file existed (their deployments already
+ * An `--update` that adds a process to the file, the first one when the file
+ * does not exist yet or a later one for a process new to it, needs a choice:
+ * `--baseline` gives it the version `initial`, for processes that are
+ * deployed since before the file listed them (their deployments already
  * count as `initial`); `--no-baseline` gives them dated versions, for
  * processes that were never deployed. Getting this wrong silently skips
  * the first migration, so there is no default.
@@ -63,7 +64,7 @@ final class ProcessVersionsCommand extends Command
         $this
             ->addArgument('directory', InputArgument::REQUIRED, 'Bundle directory; the version file lies in its root')
             ->addOption('update', null, InputOption::VALUE_NONE, 'Write the file: changed processes get the next version')
-            ->addOption('baseline', null, InputOption::VALUE_NEGATABLE, 'With --update: processes new to the file get "initial" (already deployed) or, negated, a dated version (never deployed); required when the file does not exist yet')
+            ->addOption('baseline', null, InputOption::VALUE_NEGATABLE, 'With --update: processes new to the file get "initial" (already deployed) or, negated, a dated version (never deployed); required when the file does not exist yet or a process is new to it')
             ->addOption('amend', null, InputOption::VALUE_NONE, 'With --update: changed processes keep their version, only the fingerprint is refreshed')
             ->addOption('date', null, InputOption::VALUE_REQUIRED, 'With --update: the day of the change, YYYY-MM-DD (default: today)')
             ->addOption('allow-missing-migrations', null, InputOption::VALUE_NONE, 'Report a missing migration as a warning, not as a finding');
@@ -86,10 +87,12 @@ final class ProcessVersionsCommand extends Command
             $lock = $existing ?? ModelVersionLock::empty();
 
             if ($update) {
-                if (null === $existing && null === $baseline) {
+                $added = array_keys(array_diff_key($fingerprints, $lock->versions()));
+                if (null === $baseline && (null === $existing || [] !== $added)) {
                     throw new \InvalidArgumentException(sprintf(
-                        '%s does not exist yet. Pass --baseline if these processes are already deployed (their instances count as "initial" and the first change asks for a migration), or --no-baseline if they were never deployed.',
-                        ModelVersionLock::FILE,
+                        '%s. Pass --baseline if %s already deployed (their instances count as "initial" and the first change asks for a migration), or --no-baseline if they were never deployed.',
+                        null === $existing ? sprintf('%s does not exist yet', ModelVersionLock::FILE) : sprintf('%s is new to %s', implode(', ', $added), ModelVersionLock::FILE),
+                        null === $existing ? 'these processes are' : 'it is',
                     ));
                 }
                 $date = self::date($input->getOption('date'));
