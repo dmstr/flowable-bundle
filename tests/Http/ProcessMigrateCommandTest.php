@@ -21,7 +21,7 @@ final class ProcessMigrateCommandTest extends ApiTestCase
 
     protected static function kernelOptions(): array
     {
-        return ['model_migrations' => [OrderProcessMigration::class]];
+        return ['application_services' => [OrderProcessMigration::class]];
     }
 
     protected function setUp(): void

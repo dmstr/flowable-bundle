@@ -20,7 +20,7 @@ final class VersionFileResolverTest extends TestCase
             ->deploy('orderProcess', 'def-3', 3, '2026-12-20.1')
             ->deploy('orderProcess', 'def-2', 2, '2026-12-10.1')
             ->deploy('otherProcess', 'other-1', 1, '2026-12-10.1')
-            ->withFile('def-2', '{"orderProcess": {"version": "2026-12-10.1", "sha256": "ignored"}}');
+            ->withFile('def-2', '{"orderProcess": {"version": "2026-12-10.1", "sha256": "' . str_repeat('0', 64) . '"}}');
 
         $definitions = (new VersionFileResolver())->definitions($engine->wire(self::createStub(FlowableClientInterface::class)), 'orderProcess');
 
@@ -82,7 +82,7 @@ final class VersionFileResolverTest extends TestCase
         $engine = (new FakeMigrationEngine())->deploy('orderProcess', 'def-1', 1)->withFile('def-1', $content);
 
         $this->expectException(\UnexpectedValueException::class);
-        $this->expectExceptionMessage('model-versions.json of deployment dep-def-1');
+        $this->expectExceptionMessage('Deployment dep-def-1: model-versions.json');
         (new VersionFileResolver())->definitions($engine->wire(self::createStub(FlowableClientInterface::class)), 'orderProcess');
     }
 }

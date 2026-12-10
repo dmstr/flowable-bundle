@@ -38,6 +38,19 @@ final class FlowableBundleTest extends TestCase
         self::assertTrue($container->getParameter('dmstr_flowable.mcp.deploy'));
     }
 
+    public function testProcessBundleMarkerResourceHasAGenericDefaultAndCanBeSet(): void
+    {
+        self::assertSame('deployment-checksum.txt', $this->load([])->getParameter('dmstr_flowable.process_bundle.marker_resource'));
+        self::assertSame('legacy-checksum.txt', $this->load([['process_bundle' => ['marker_resource' => 'legacy-checksum.txt']]])->getParameter('dmstr_flowable.process_bundle.marker_resource'));
+    }
+
+    public function testProcessBundleMarkerResourceMustBeAPlainFileName(): void
+    {
+        $this->expectException(\Symfony\Component\Config\Definition\Exception\InvalidConfigurationException::class);
+
+        $this->load([['process_bundle' => ['marker_resource' => 'sub/checksum.txt']]]);
+    }
+
     public function testDecoratorIsRegisteredWithTheSwitches(): void
     {
         $definition = $this->load([])->getDefinition(McpToolSwitchResourceMetadataCollectionFactory::class);

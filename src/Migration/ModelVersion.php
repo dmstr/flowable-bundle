@@ -53,6 +53,19 @@ final readonly class ModelVersion implements \Stringable
         return new self(sprintf('%s-%s-%s', $m[1], $m[2], $m[3]), (int) $m[4]);
     }
 
+    /**
+     * The version a change on $today gets: the next number on the same day,
+     * otherwise the first one of $today. A version dated after $today (a
+     * clock behind) also gets the next number, so the result is always
+     * newer.
+     */
+    public function next(\DateTimeImmutable $today): self
+    {
+        $date = $today->format('Y-m-d');
+
+        return !$this->isInitial() && $this->date >= $date ? new self($this->date, $this->number + 1) : new self($date, 1);
+    }
+
     public function isInitial(): bool
     {
         return '' === $this->date;

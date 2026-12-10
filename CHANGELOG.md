@@ -6,7 +6,7 @@ All notable changes to this bundle. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
-Adds a runner that migrates running process instances along the application's model migrations, with the command `flowable:process:migrate` ([#42](https://github.com/dmstr/flowable-bundle/issues/42)). It builds on the client calls of 0.19.0. No existing behaviour changes.
+Adds a runner that migrates running process instances along the application's model migrations, with the command `flowable:process:migrate` ([#42](https://github.com/dmstr/flowable-bundle/issues/42)). It builds on the client calls of 0.19.0. Adds the model version file that labels each deployment, and a command that deploys a process bundle directory once per change. No existing behaviour changes.
 
 ### Added
 
@@ -15,9 +15,16 @@ Adds a runner that migrates running process instances along the application's mo
 - **`VersionFileResolver`** (default `ModelVersionResolver`): reads `model-versions.json` from each deployment; an invalid file fails instead of guessing. **`TaggedMigrationSource`** (default `MigrationSource`). Both interfaces can be replaced by the application.
 - **`MigrationRunner`** and **`flowable:process:migrate`** (`--dry-run`, `--instance`, `--api-configuration`, `--acting-user`, required for a real run). The dry run validates every affected instance and writes nothing. The real run migrates every instance that works and reports each as migrated, skipped, failed or incomplete; after an error from `migrate` it reads the instance again, so a timeout that hid a committed migration ends as incomplete. An incomplete instance is not taken into a later step of the chain. `--instance` processes one instance and repeats the follow-up steps of an incomplete one (`repaired`); a conversion it cannot repeat keeps the instance incomplete. Hooks see the variables after the migration. A rename keeps an existing value under the new name; `serializable` and `binary` variables are not moved. Two migrations of a process from the same version are a finding. Exit code 1 on any problem. Writes are audited (`process.migrate`, `process.variables.set`, `process.variable.delete`, via `cli`). The migration document never contains a script.
 
+- **`model-versions.json`** (`ModelVersionLock`): per process key the model version, the version it replaced and a fingerprint of the `<process>` element plus the definitions it references (exclusive C14N, formatting and diagram ignored). **`flowable:process:versions <dir>`** checks it against the BPMN and asks for a migration from the previous to the current version (`--allow-missing-migrations`: warning only); `--update` counts changed processes up once per change (compared with the file in git `HEAD`, `--amend` without git), an `--update` that adds a process to the file (the first one, or a later one for a process new to it) requires `--baseline` (deployed processes stay `initial`) or `--no-baseline`, `--date` sets the day. Works on files only.
+- **`flowable:process:deploy <dir>`** with **`ProcessBundle`** and **`ProcessBundleDeployer`**: BPMN and form schemas as one flat `.bar`, DMN and event resources to their own repositories, the `.bar` last. A checksum inside the `.bar` skips unchanged bundles (`--force`, `--dry-run`); its file name is the new option `process_bundle.marker_resource` (default `deployment-checksum.txt`). A bundle whose version file does not match its models is not deployed. Uploads are audited. **`GeneratedResourceProvider`** (autoconfigured) adds resources built at deploy time; model files are refused there. **`BarArchive::fileName()`** sanitizes the archive name for the upload processor and the deploy command.
+
+### Changed
+
+- The `.bar` packing of the MCP tool `flowable_deploy_bundle` moved to `Deployment\BarArchive`; `DeploymentBundleProcessor::zip()` is gone.
+
 ### Development
 
-- `tests/Migration/` covers versions, plan, version file and runner against a stateful engine double (`FakeMigrationEngine`); `tests/Http/ProcessMigrateCommandTest.php` runs the command through the container with the real client against the engine stub. `TestKernel` has the option `model_migrations`.
+- `tests/Migration/` covers versions, plan, version file and runner against a stateful engine double (`FakeMigrationEngine`); `tests/Http/ProcessMigrateCommandTest.php` runs the command through the container with the real client against the engine stub. `tests/Deployment/` and `tests/Http/ProcessDeployCommandTest.php`, `ProcessVersionsCommandTest.php` cover bundle, deployer, version file and both commands. `TestKernel` has the option `application_services`.
 - Not covered: a live-engine run. The behaviour the runner relies on (a rejected `migrate` leaves the instance unchanged, typed writes after `migrate`, activity mappings keep task id and assignee) was verified against `flowable-rest` 8.0.0 in a consuming application.
 
 ## [0.19.0] - 2026-12-07

@@ -79,7 +79,7 @@ Without a selector, the bundle uses the only active configuration of type `flowa
 
 ### Bundle configuration
 
-The config root is `dmstr_flowable`. Its only options switch the bundle's MCP tools (see [MCP tools](#mcp-tools)); all default to `false`, so an application that does not opt in serves no Flowable tool:
+The config root is `dmstr_flowable`. The `mcp` options switch the bundle's MCP tools (see [MCP tools](#mcp-tools)); all default to `false`, so an application that does not opt in serves no Flowable tool. `process_bundle.marker_resource` names the checksum file of [`flowable:process:deploy`](#deploying-a-process-bundle):
 
 ```yaml
 # config/packages/dmstr_flowable.yaml
@@ -88,6 +88,8 @@ dmstr_flowable:
         read: true    # tools with readOnlyHint: true
         write: false  # every other tool
         deploy: false # the deploy tools, in addition to write
+    process_bundle:
+        marker_resource: deployment-checksum.txt # default
 ```
 
 A tool whose annotations declare `readOnlyHint: true` is kept only when `mcp.read` is on; every other tool counts as writing and is kept only when `mcp.write` is on. The deploy tools `flowable_deploy_bundle` and `flowable_dmn_deploy` need `mcp.deploy` on top of `mcp.write`: a deployed BPMN or DMN definition is code the engine runs (script, shell and HTTP tasks, expressions), so an agent that can deploy and start processes can execute code on the engine. A switched-off tool is removed from API Platform's resource metadata, so it is neither listed nor callable. MCP resources (`McpResource` entries) of the bundle's API resources are read-only and follow `mcp.read`; the bundle declares none yet, so a future one stays hidden until `mcp.read` is on. Tools and resources of other bundles and of the application are not touched.
@@ -358,13 +360,7 @@ final class OrderProcess20261210 implements ModelMigration
 
 The class is found by autoconfiguration (the interface carries the tag). Only deviations are listed: an activity with the same id maps itself. `activity()` accepts the per-mapping options of the Flowable migration document (`newAssignee`, `newFormKey`, ...); anything else, a script in particular, is rejected. `convert()` takes a value map or a closure. When the new name of a rename already exists, its value stays, only the old name is deleted, and the report notes it. A `serializable` or `binary` variable cannot be renamed or converted (the instance list carries no value for it); an instance with such a variable is skipped. Hooks see the instance after the migration: renamed, converted, old names gone. Two migrations of one process from the same version are a finding, and neither runs.
 
-**Model versions.** `from()` and `to()` are model versions, not Flowable definition versions: a date plus a running number that is always present (`2026-12-10.1`, a second change that day `2026-12-10.2`), compared by date, then by number. Each deployment carries them in `model-versions.json`:
-
-```json
-{ "orderProcess": { "version": "2026-12-10.1" } }
-```
-
-A deployment without the file, or without an entry for the process, has the version `initial`. The source of a step is every definition of its `from` version, the target is the newest definition of its `to` version. Steps run ordered by process and version, so a chain runs in one pass.
+**Model versions.** `from()` and `to()` are model versions, not Flowable definition versions: a date plus a running number that is always present (`2026-12-10.1`, a second change that day `2026-12-10.2`), compared by date, then by number. Each deployment carries them in `model-versions.json`, the [version file](#model-version-file) of its bundle. A deployment without the file, or without an entry for the process, has the version `initial`. The source of a step is every definition of its `from` version, the target is the newest definition of its `to` version. Steps run ordered by process and version, so a chain runs in one pass.
 
 **Running it.**
 
@@ -391,6 +387,45 @@ When `migrate` answers with an error, the runner reads the instance again: a tim
 A clean dry run does not guarantee a clean run: `validate-migration` misses failures that only occur while migrating (for example an expression in a user task's `<documentation>` that the instance cannot resolve). The exit code is 1 whenever an instance is not migrated cleanly or a step has a finding. A real run requires `--acting-user` (`-u`), like every write command; it goes into the audit entries `process.migrate`, `process.variables.set` and `process.variable.delete` (via `cli`).
 
 `MigrationSource` (default: the tagged classes) and `ModelVersionResolver` (default: the version file) are interfaces an application can replace.
+
+### Model version file
+
+`model-versions.json` lies in the root of a process bundle directory, is committed with the BPMN and travels in every `.bar`:
+
+```json
+{
+    "orderProcess": { "version": "2026-12-10.1", "previous": "initial", "sha256": "9f2c…" }
+}
+```
+
+`sha256` is a fingerprint of what the engine executes: the `<process>` element plus the definitions it references at `<definitions>` level (`<message>`, `<signal>`, `<error>`, `<escalation>`, `<itemDefinition>`), in exclusive canonical form without comments and whitespace-only text. Diagram layout, `<collaboration>`, unused namespace declarations and indentation do not count; each process of a file has its own fingerprint. `previous` is the version the last change replaced. `flowable:process:versions` keeps the file honest:
+
+```
+flowable:process:versions <dir>                         # check, exit 1 on any finding
+flowable:process:versions <dir> --update               # after a model change: count the changed processes up
+flowable:process:versions <dir> --update --baseline    # first file, processes already deployed: they stay "initial"
+flowable:process:versions <dir> --update --no-baseline # first file, processes never deployed: dated versions
+```
+
+Findings: a model changed without a new version, a process missing from the file or no longer in any BPMN, and a process whose last change has no `ModelMigration` from `previous` to `version`; without it its running instances stay on the old model. `--allow-missing-migrations` reports the last kind as a warning, for applications that let old instances finish. `--date=YYYY-MM-DD` sets the day of the change (default: today). The command works on files only, so it fits into CI.
+
+**One version per change.** Commit the file with the model change. `--update` compares the file with the one in git `HEAD`: a process whose version is not in `HEAD` yet was already counted up for this change, so a further edit before the commit keeps that version and only refreshes the fingerprint. Counting up twice would put a version into the chain that no deployment ever carries, and the instances on the version before it could not be migrated. Outside a git checkout, or when git refuses the repository (e.g. "dubious ownership" in a container), every run counts up and the command says so; `--amend` then keeps the versions of changed processes. `initial` is never kept: it names the model deployed before the file existed.
+
+**A new process needs a choice.** Without a file, or when a process is new to it, `--update` requires `--baseline` or `--no-baseline`. With the wrong one, the first change of an already deployed process asks for no migration, and its instances stay behind unnoticed.
+
+### Deploying a process bundle
+
+```
+flowable:process:deploy <dir> --acting-user=<uuid> [--name=<deployment name>] [--force] [--dry-run]
+```
+
+Use `--name` when more than one bundle deploys to the same engine. The name defaults to the directory's basename, and the checksum is compared with the newest deployment of that name, so two bundles mounted at e.g. `/config` would compare against each other. The archive file name is derived from it (`BarArchive::fileName()`).
+
+A bundle directory is flat or split into `bpmn/`, `dmn/` and `event-registry/`. BPMN and form schemas (`*.bpmn20.xml`, `*.schema.json`) go as one flat `.bar`, so a form schema resolves from the deployment of its BPMN; each `*.dmn` goes to the DMN repository, each `*.event` and `*.channel` to the event registry, because the engine does not register them from a `.bar`. The `.bar` goes last.
+
+The command is made to run on every release. A checksum over all model files travels in the `.bar` (`process_bundle.marker_resource`); when the newest deployment of that name has the same checksum, nothing is deployed, so unchanged models create no new definition version. A deployment without the checksum counts as changed. `--force` deploys anyway. When the bundle has a version file that does not match its models, nothing is deployed. The deploy command checks fingerprints only, not missing migrations: run `flowable:process:versions <dir>` in CI before the deploy for that. Every upload is audited (`deployment.upload`, `dmn.deployment.upload`, `event_deployment.upload`, via `cli`).
+
+**Generated resources.** A `GeneratedResourceProvider` (autoconfigured) adds content built at deploy time, e.g. a snapshot of application data a form schema refers to. It returns `GeneratedResource`s with optional notes and warnings for the command output. The content counts towards the checksum, so it must be deterministic. A model file (`*.bpmn20.xml`, `*.bpmn`, `*.dmn`, `*.cmmn`) cannot be a generated resource: it would be deployed without a fingerprint.
 
 ## MCP tools
 
@@ -529,6 +564,7 @@ flowable:health
 flowable:deployments                 flowable:deployments:upload
 flowable:process-definitions
 flowable:process-instances           flowable:process-instances:create
+flowable:process:deploy              flowable:process:versions
 flowable:process:migrate
 flowable:tasks                       flowable:tasks:complete
 flowable:executions                  flowable:executions:trigger

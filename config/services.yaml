@@ -37,6 +37,11 @@ services:
             - '../src/Migration/InstanceResult.php'
             - '../src/Migration/MigrationReport.php'
             - '../src/Migration/Paging.php'
+            - '../src/Migration/ModelVersionLock.php'
+            # Deployment value objects and helpers, built per run.
+            - '../src/Deployment/ProcessBundle.php'
+            - '../src/Deployment/GeneratedResource.php'
+            - '../src/Deployment/BarArchive.php'
             # Wired explicitly as flowable.input_schema_resolver below.
             - '../src/Schema/InputSchemaFileResolver.php'
             # The central MCP tool input validation: a provider decorator

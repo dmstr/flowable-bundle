@@ -51,4 +51,14 @@ final class ModelVersionTest extends TestCase
         self::assertTrue(ModelVersion::fromString('2026-12-02.1')->equals(ModelVersion::fromString('2026-12-02.1')));
         self::assertTrue(ModelVersion::initial()->equals(ModelVersion::fromString('initial')));
     }
+
+    public function testNextCountsOnTheSameDayAndStartsAtOneOnANewDay(): void
+    {
+        $today = new \DateTimeImmutable('2026-12-10');
+
+        self::assertSame('2026-12-10.1', (string) ModelVersion::initial()->next($today));
+        self::assertSame('2026-12-10.1', (string) ModelVersion::fromString('2026-11-15.3')->next($today));
+        self::assertSame('2026-12-10.3', (string) ModelVersion::fromString('2026-12-10.2')->next($today));
+        self::assertSame('2026-12-11.2', (string) ModelVersion::fromString('2026-12-11.1')->next($today), 'a clock behind still counts up');
+    }
 }
