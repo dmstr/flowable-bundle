@@ -322,6 +322,8 @@ $document = [
     'activityMappings' => [['fromActivityId' => 'review', 'toActivityId' => 'review_backoffice']],
 ];
 
+// throws FlowableApiException (502) when the answer is no validation result
+// (empty body, not JSON, no `validationMessages` list): never treat that as "can be migrated"
 if ($client->validateProcessInstanceMigration($id, $document) === []) {
     $client->migrateProcessInstance($id, $document);
     // types JSON does not carry are lost in processInstanceVariables: write them typed
@@ -331,7 +333,7 @@ if ($client->validateProcessInstanceMigration($id, $document) === []) {
 }
 ```
 
-The migration document is the engine's and is passed through unchanged; the client never adds a `preUpgradeScript`. Validation is read-only. The migration calls use longer timeouts than the other calls.
+The migration document is the engine's and is passed through unchanged; the client never adds a `preUpgradeScript`. Validation is read-only; an empty list means the instance can be migrated, a non-empty list holds the engine's findings, and an answer without a `validationMessages` list is a `FlowableApiException` with status 502, logged like any bad engine answer (a runner catches it and skips the instance). `setProcessInstanceVariables()` rejects an entry without a `value` key with `\InvalidArgumentException` (an explicit `null` is allowed); invalid ids and variable names for the path throw `BadRequestHttpException`. The migration calls use longer timeouts than the other calls.
 
 ### Migrating running instances (runner)
 

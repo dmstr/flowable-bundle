@@ -159,24 +159,18 @@ final class FlowableClient implements FlowableClientInterface
 
     public function validateProcessInstanceMigration(string $processInstanceId, array $document): array
     {
-        $result = $this->decode($this->request(
-            'POST',
-            '/service/runtime/process-instances/'.self::idSegment($processInstanceId).'/validate-migration',
-            [],
-            $document,
-            self::MIGRATION_VALIDATE_TIMEOUTS,
-        ));
+        $path = '/service/runtime/process-instances/'.self::idSegment($processInstanceId).'/validate-migration';
+        $response = $this->request('POST', $path, [], $document, self::MIGRATION_VALIDATE_TIMEOUTS);
+        $content = $this->content($response);
+        $result = json_decode($content, true);
 
-        $messages = [];
-        foreach ((array) ($result['validationMessages'] ?? []) as $message) {
-            $messages[] = \is_string($message)
-                ? $message
-                : (string) json_encode($message, \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES);
-        }
-        // An empty list must mean "can be migrated"; a bare valid=false
-        // without a message must not read as success.
-        if ($messages === [] && ($result['valid'] ?? true) === false) {
-            $messages[] = 'The engine reports the migration as invalid without a message.';
+        // The engine's answer carries `validationMessages` (a list of
+        // strings), empty when the instance can be migrated. Anything else
+        // (empty body, a proxy's HTML page, another JSON shape) is not a
+        // validation result and must not read as "can be migrated".
+        $messages = \is_array($result) ? ($result['validationMessages'] ?? null) : null;
+        if (!\is_array($messages) || !array_is_list($messages) || array_filter($messages, static fn (mixed $m): bool => !\is_string($m)) !== []) {
+            throw $this->unusableAnswer($response, 'POST', $this->baseUrl.$path, $content);
         }
 
         return $messages;
@@ -204,10 +198,13 @@ final class FlowableClient implements FlowableClientInterface
             if (!\is_array($variable) || !\is_string($variable['name'] ?? null) || $variable['name'] === '') {
                 throw new \InvalidArgumentException('Every process variable needs a non-empty string "name".');
             }
+            if (!\array_key_exists('value', $variable)) {
+                throw new \InvalidArgumentException(sprintf('Process variable "%s" needs a "value" (null is allowed).', $variable['name']));
+            }
             if (\array_key_exists('type', $variable) && !\is_string($variable['type'])) {
                 throw new \InvalidArgumentException(sprintf('The "type" of process variable "%s" must be a string.', $variable['name']));
             }
-            $entry = ['name' => $variable['name'], 'value' => $variable['value'] ?? null];
+            $entry = ['name' => $variable['name'], 'value' => $variable['value']];
             if (isset($variable['type'])) {
                 $entry['type'] = $variable['type'];
             }
@@ -818,6 +815,19 @@ final class FlowableClient implements FlowableClientInterface
             'method' => $method,
             'url' => $url,
             'engineMessage' => $engineMessage === null ? null : mb_substr($engineMessage, 0, self::LOG_EXCERPT_LENGTH),
+            'body' => mb_substr($body, 0, self::LOG_EXCERPT_LENGTH),
+        ]);
+    }
+
+    private function unusableAnswer(ResponseInterface $response, string $method, string $url, string $body): FlowableApiException
+    {
+        $status = $response->getStatusCode();
+
+        return $this->logged(FlowableApiException::unusableAnswer($status), [
+            'upstreamStatus' => $status,
+            'method' => $method,
+            'url' => $url,
+            'engineMessage' => null,
             'body' => mb_substr($body, 0, self::LOG_EXCERPT_LENGTH),
         ]);
     }

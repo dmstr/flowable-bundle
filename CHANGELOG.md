@@ -4,6 +4,24 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
+## [Unreleased]
+
+Makes `validateProcessInstanceMigration()` fail closed ([#45](https://github.com/dmstr/flowable-bundle/issues/45)): an answer that is not a validation result no longer reads as "can be migrated". A caller that relied on an empty or unreadable answer returning an empty list now gets an exception.
+
+### Changed
+
+- **`validateProcessInstanceMigration()`** throws a `FlowableApiException` (502, with a correlation id; the status and a body excerpt go to the `flowable` log, as for any bad engine answer) when the answer carries no `validationMessages` list of strings: an empty body, a body that is not JSON, `{"valid": false}`, a non-list `validationMessages`. `{"validationMessages": []}` still means "can be migrated". New factory `FlowableApiException::unusableAnswer()`. The migration runner already catches a throwing validate and marks the instance as skipped with the message.
+- **`setProcessInstanceVariables()`** rejects an entry without a `value` key (`\InvalidArgumentException`), like an entry without a name; an explicit `null` stays valid. Before, a missing `value` was sent as `null`.
+- `FlowableClientInterface` documents which exception each call throws: `FlowableApiException` for engine and transport failures, `BadRequestHttpException` for an invalid id or variable name, `\InvalidArgumentException` for an invalid variable entry. The types themselves are unchanged.
+
+### Removed
+
+- The handling of a `valid: false` answer in `validateProcessInstanceMigration()` (0.19.0 returned one generic message for it), and the conversion of non-string messages to JSON. At tag `flowable-8.0.0` the engine answers with `ProcessInstanceMigrationValidationResponse`, which has only `List<String> validationMessages` and sends neither `valid` nor `migrationValid`; this is read from the upstream source, not captured from an engine. A `{"valid": false}` answer is now the 502 above.
+
+### Development
+
+- Not covered: the live round trip against `flowable-rest` ([#45](https://github.com/dmstr/flowable-bundle/issues/45), point 3), which would also confirm the response shape.
+
 ## [0.20.0] - 2026-12-10
 
 Adds a runner that migrates running process instances along the application's model migrations, with the command `flowable:process:migrate` ([#42](https://github.com/dmstr/flowable-bundle/issues/42)). It builds on the client calls of 0.19.0. Adds the model version file that labels each deployment, and a command that deploys a process bundle directory once per change. No existing behaviour changes.
@@ -32,7 +50,7 @@ Adds the client calls that change a running process instance: migrate it to anot
 
 ### Added
 
-- **`FlowableClientInterface::validateProcessInstanceMigration(string $processInstanceId, array $document): list<string>`** (`POST runtime/process-instances/{id}/validate-migration`). Returns the engine's validation messages as strings; an empty list means the instance can be migrated. An answer with `valid: false` and no message yields one generic message, so it never reads as success. Read-only, so a dry run may call it.
+- **`FlowableClientInterface::validateProcessInstanceMigration(string $processInstanceId, array $document): list<string>`** (`POST runtime/process-instances/{id}/validate-migration`). Returns the engine's validation messages as strings; an empty list means the instance can be migrated. An answer with `valid: false` and no message yields one generic message, so it never reads as success (replaced in the next release by an exception for any answer without a `validationMessages` list). Read-only, so a dry run may call it.
 - **`migrateProcessInstance(string $processInstanceId, array $document): void`** (`POST runtime/process-instances/{id}/migrate`). The engine's migration document (`toProcessDefinitionId`, `activityMappings`, `processInstanceVariables`, ...) is passed through unchanged; the client adds no script. Both migration calls get longer timeouts than the other calls (10 s inactivity, 60 s total for validate, 120 s for migrate), since the engine needs seconds on an instance with a large history.
 - **`setProcessInstanceVariables(string $processInstanceId, array $variables): void`** (`PUT runtime/process-instances/{id}/variables`, creates or updates). Takes `list<array{name: string, type?: string, value: mixed}>` and sends the `type` when given. This matters after a migration: verified against `flowable-rest` 8.0.0, a variable in `processInstanceVariables` keeps only the types JSON carries, a date becomes a `string` and an array becomes `serializable`. Writing it afterwards with `type: date` or `type: json` keeps it intact. An empty list sends nothing; an entry without a name or with a non-string type is rejected before sending (`\InvalidArgumentException`).
 - **`deleteProcessInstanceVariable(string $processInstanceId, string $name): void`** (`DELETE runtime/process-instances/{id}/variables/{name}`). The name travels as one encoded path segment; an empty name, `/`, `.` and `..` are rejected before sending. A missing variable is the engine's 404, as for every other call.
@@ -323,6 +341,7 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 
 - `symfony/yaml` is required; `symfony/mcp-bundle` and `mcp/sdk` are suggested.
 
+[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.20.0...HEAD
 [0.20.0]: https://github.com/dmstr/flowable-bundle/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/dmstr/flowable-bundle/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/dmstr/flowable-bundle/compare/0.17.0...0.18.0

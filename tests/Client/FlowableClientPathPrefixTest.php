@@ -194,7 +194,7 @@ final class FlowableClientPathPrefixTest extends TestCase
         self::assertSame($methods, $listed);
     }
 
-    private function client(string $baseUrl = self::BASE_URL, string $responseBody = '{"id":"stub"}'): FlowableClient
+    private function client(string $baseUrl = self::BASE_URL, string $responseBody = '{"id":"stub","validationMessages":[]}'): FlowableClient
     {
         $http = new MockHttpClient(function (string $method, string $url, array $options) use ($responseBody): ResponseInterface {
             $this->requests[] = ['method' => $method, 'url' => $url, 'body' => \is_string($options['body'] ?? null) ? $options['body'] : ''];

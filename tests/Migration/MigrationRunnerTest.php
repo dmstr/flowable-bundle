@@ -330,6 +330,19 @@ final class MigrationRunnerTest extends TestCase
         self::assertStringContainsString('could not be read again', $report->results()[0]->messages[1]);
     }
 
+    public function testAnInstanceWhoseValidationThrowsIsSkippedAndNeverMigrated(): void
+    {
+        $this->engine->start('a', 'def-initial')->start('b', 'def-initial');
+        $this->engine->failures['a'] = 'validate';
+
+        $report = $this->execute([self::migration('initial', self::V1)]);
+
+        self::assertSame(['a' => 'skipped', 'b' => 'migrated'], self::outcomes($report));
+        self::assertSame(['validate-migration failed: engine refused validate of a'], $report->results()[0]->messages);
+        self::assertSame('def-initial', $this->engine->definitionOf('a'));
+        self::assertNotContains('migrate:a', $this->engine->callNames());
+    }
+
     public function testAVariableWithoutValueInTheListIsNotMoved(): void
     {
         $this->engine->start('a', 'def-initial', ['payload' => [null, 'serializable'], 'blob' => [null, 'binary']]);
