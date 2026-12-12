@@ -107,7 +107,8 @@ interface FlowableClientInterface
      * @param list<array{name: string, type?: string, value: mixed}> $variables
      * @throws \InvalidArgumentException when an entry has no name, no `value` key (an explicit null is
      *         allowed) or a non-string type; nothing is sent then
-     * @throws BadRequestHttpException when the instance id is no valid path segment; nothing is sent then
+     * @throws BadRequestHttpException when the instance id is no valid path segment; nothing is sent then.
+     *         An empty list returns before the id is checked, so it throws nothing for any id.
      */
     public function setProcessInstanceVariables(string $processInstanceId, array $variables): void;
 
