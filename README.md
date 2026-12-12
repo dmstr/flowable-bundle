@@ -79,7 +79,7 @@ Without a selector, the bundle uses the only active configuration of type `flowa
 
 ### Bundle configuration
 
-The config root is `dmstr_flowable`. The `mcp` options switch the bundle's MCP tools (see [MCP tools](#mcp-tools)); all default to `false`, so an application that does not opt in serves no Flowable tool. `process_bundle.marker_resource` names the checksum file of [`flowable:process:deploy`](#deploying-a-process-bundle):
+The config root is `dmstr_flowable`. The `mcp` options switch the bundle's MCP tools (see [MCP tools](#mcp-tools)); all default to `false`, so an application that does not opt in serves no Flowable tool. `process_bundle.marker_resource` names the checksum file of [`flowable:process:deploy`](#deploying-a-process-bundle). `form_schema.default_dialect` is the `$schema` of a runtime form input schema whose form declares none (see [API resources](#api-resources)):
 
 ```yaml
 # config/packages/dmstr_flowable.yaml
@@ -90,6 +90,8 @@ dmstr_flowable:
         deploy: false # the deploy tools, in addition to write
     process_bundle:
         marker_resource: deployment-checksum.txt # default
+    form_schema:
+        default_dialect: 'http://json-schema.org/draft-07/schema#' # default
 ```
 
 A tool whose annotations declare `readOnlyHint: true` is kept only when `mcp.read` is on; every other tool counts as writing and is kept only when `mcp.write` is on. The deploy tools `flowable_deploy_bundle` and `flowable_dmn_deploy` need `mcp.deploy` on top of `mcp.write`: a deployed BPMN or DMN definition is code the engine runs (script, shell and HTTP tasks, expressions), so an agent that can deploy and start processes can execute code on the engine. A switched-off tool is removed from API Platform's resource metadata, so it is neither listed nor callable. MCP resources (`McpResource` entries) of the bundle's API resources are read-only and follow `mcp.read`; the bundle declares none yet, so a future one stays hidden until `mcp.read` is on. Tools and resources of other bundles and of the application are not touched.
@@ -260,6 +262,14 @@ work exactly like task forms: put `flowable:formKey="<key>"` on the BPMN
 `startEvent` and ship `<key>.schema.json` in the same deployment (`.bar`/
 `.zip`); the resolved fields are wrapped in the `businessKey` / `variables` /
 `apiConfiguration` envelope of the `start` operation.
+
+The envelope's `$schema` comes from the form schema: a `$schema` the form
+schema declares (e.g. `https://json-schema.org/draft/2020-12/schema`) moves
+unchanged to the envelope root and is removed from `variables`, where it
+would have no meaning as a subschema. A form schema without `$schema`, and
+the open schema of a task or definition without a form, get the bundle
+option `form_schema.default_dialect`, which is draft-07
+(`http://json-schema.org/draft-07/schema#`) unless configured.
 
 A start-form schema may carry a top-level `x-businessKey` object to customise
 the envelope's `businessKey` property — e.g. a Jedison `x-watch`/`x-template`

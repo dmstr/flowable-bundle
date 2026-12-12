@@ -7,6 +7,7 @@ namespace Dmstr\Flowable;
 
 use Dmstr\Flowable\DependencyInjection\LiteralMcpSwitchesPass;
 use Dmstr\Flowable\DependencyInjection\McpToolInputValidationPass;
+use Dmstr\Flowable\Schema\FormSchemaDialect;
 use Dmstr\Flowable\Worker\ExternalWorkerHandlerInterface;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -36,6 +37,9 @@ use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
  *             read: false   # publish read-only McpTool operations
  *             write: false  # publish all other (writing) McpTool operations
  *             deploy: false # also publish the deploy tools (needs write)
+ *         form_schema:
+ *             # $schema of a form envelope whose form schema declares none
+ *             default_dialect: 'http://json-schema.org/draft-07/schema#'
  *
  * All switches default to off, so installing symfony/mcp-bundle in the
  * application exposes no Flowable tool until it is enabled explicitly (see
@@ -91,11 +95,25 @@ final class FlowableBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('form_schema')
+                    ->info('The runtime form input schemas (GET /tasks/{id}/input_schema, GET /process_definitions/{id}/input_schema, flowable_get_task_form).')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->scalarNode('default_dialect')
+                            ->info('$schema at the envelope root when the form schema declares none. A form schema that declares $schema keeps it.')
+                            ->defaultValue(FormSchemaDialect::DRAFT_07)
+                            ->validate()
+                                ->ifTrue(static fn (mixed $v): bool => !\is_string($v) || '' === $v)
+                                ->thenInvalid('default_dialect must be a non-empty string, got %s.')
+                            ->end()
+                        ->end()
+                    ->end()
+                ->end()
             ->end();
     }
 
     /**
-     * @param array{mcp: array{read: bool, write: bool, deploy: bool}, process_bundle: array{marker_resource: string}} $config
+     * @param array{mcp: array{read: bool, write: bool, deploy: bool}, process_bundle: array{marker_resource: string}, form_schema: array{default_dialect: string}} $config
      */
     public function loadExtension(
         array $config,
@@ -110,6 +128,7 @@ final class FlowableBundle extends AbstractBundle
         $builder->setParameter('dmstr_flowable.mcp.write', $config['mcp']['write']);
         $builder->setParameter('dmstr_flowable.mcp.deploy', $config['mcp']['deploy']);
         $builder->setParameter('dmstr_flowable.process_bundle.marker_resource', $config['process_bundle']['marker_resource']);
+        $builder->setParameter('dmstr_flowable.form_schema.default_dialect', $config['form_schema']['default_dialect']);
         $container->import(\dirname(__DIR__).'/config/services.yaml');
 
         // External worker handlers are discovered by interface, so a consuming

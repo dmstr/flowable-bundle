@@ -51,6 +51,19 @@ final class FlowableBundleTest extends TestCase
         $this->load([['process_bundle' => ['marker_resource' => 'sub/checksum.txt']]]);
     }
 
+    public function testFormSchemaDefaultDialectIsDraft07AndCanBeSet(): void
+    {
+        self::assertSame('http://json-schema.org/draft-07/schema#', $this->load([])->getParameter('dmstr_flowable.form_schema.default_dialect'));
+        self::assertSame('https://json-schema.org/draft/2020-12/schema', $this->load([['form_schema' => ['default_dialect' => 'https://json-schema.org/draft/2020-12/schema']]])->getParameter('dmstr_flowable.form_schema.default_dialect'));
+    }
+
+    public function testFormSchemaDefaultDialectMustNotBeEmpty(): void
+    {
+        $this->expectException(\Symfony\Component\Config\Definition\Exception\InvalidConfigurationException::class);
+
+        $this->load([['form_schema' => ['default_dialect' => '']]]);
+    }
+
     public function testDecoratorIsRegisteredWithTheSwitches(): void
     {
         $definition = $this->load([])->getDefinition(McpToolSwitchResourceMetadataCollectionFactory::class);

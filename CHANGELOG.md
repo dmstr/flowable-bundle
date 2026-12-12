@@ -4,6 +4,19 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
+## [Unreleased]
+
+The runtime form input schemas take their `$schema` from the form schema instead of always declaring draft-07 ([#48](https://github.com/dmstr/flowable-bundle/issues/48)). A form schema without `$schema` gets the same envelope as before.
+
+### Added
+
+- Option **`form_schema.default_dialect`** (default `http://json-schema.org/draft-07/schema#`): the `$schema` of a task-form or start-form envelope whose form schema declares none, and of the open "no form" schemas of both `input_schema` endpoints and of `flowable_get_task_form`.
+- **`TaskInputSchema::withoutFormSchema()`**: the open "no form" schema in the configured default dialect. The static `TaskInputSchema::withoutForm()` takes an optional dialect and still returns draft-07 without one.
+
+### Fixed
+
+- A `$schema` declared by a task or start form schema (e.g. `https://json-schema.org/draft/2020-12/schema`) is moved unchanged to the envelope root of `GET /tasks/{id}/input_schema`, `GET /process_definitions/{id}/input_schema` and `flowable_get_task_form`, and removed from `properties.variables`. Before, the root always said draft-07 and the declaration stayed inside `variables`, where it has no meaning. The dialect is decided in one place, `Schema\FormSchemaDialect`.
+
 ## [0.20.0] - 2026-12-10
 
 Adds a runner that migrates running process instances along the application's model migrations, with the command `flowable:process:migrate` ([#42](https://github.com/dmstr/flowable-bundle/issues/42)). It builds on the client calls of 0.19.0. Adds the model version file that labels each deployment, and a command that deploys a process bundle directory once per change. No existing behaviour changes.
