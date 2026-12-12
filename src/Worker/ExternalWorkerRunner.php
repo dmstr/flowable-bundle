@@ -28,12 +28,15 @@ use Psr\Log\LoggerInterface;
  *    lock at no cost.
  *  - **An empty round sleeps** (default 5s) instead of hammering the engine with
  *    acquire calls. A signal interrupts the sleep, so shutdown stays prompt.
+ *  - **A wiring error never reaches the engine.** run() resolves the handler
+ *    of every topic before it resolves the client, so two handlers claiming
+ *    one topic stop the worker before the first acquire.
  *  - **Held job ids are tracked** so a shutdown can unacquire what it still
  *    holds; without that, those jobs would stay locked until their lockDuration
  *    expires. Every job of an acquired batch is held from the acquire until the
  *    engine accepted its report or unacquire, and a stop request is checked
- *    before each job — so a stop, a failed report or a wiring error ends the
- *    loop with the rest of the batch released (reason "shutdown"), including a
+ *    before each job — so a stop or a failed report ends the loop with the
+ *    rest of the batch released (reason "shutdown"), including a
  *    job whose report the engine did not accept. They are released one by one
  *    on purpose — the engine's "unacquire all jobs of a worker" would also
  *    release jobs of another process that happens to share the worker id.
