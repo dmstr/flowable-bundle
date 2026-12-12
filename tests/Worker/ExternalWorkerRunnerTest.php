@@ -117,7 +117,7 @@ final class ExternalWorkerRunnerTest extends TestCase
         self::assertSame([], $runner->heldJobIds());
     }
 
-    public function testTopicClaimedByTwoHandlersReleasesTheAcquiredBatch(): void
+    public function testExplicitTopicClaimedByTwoHandlersFailsBeforeTheFirstAcquire(): void
     {
         $this->batches = [$this->jobs(2)];
         $runner = $this->runnerWithHandlers([
@@ -132,13 +132,41 @@ final class ExternalWorkerRunnerTest extends TestCase
             self::assertStringContainsString('"topic-a" is claimed by two handlers', $e->getMessage());
         }
 
-        self::assertSame([
-            'acquireExternalWorkerJobs',
-            'unacquireExternalWorkerJob:job-1',
-            'unacquireExternalWorkerJob:job-2',
-        ], $this->callSummary());
-        $this->assertReleasedAtShutdown(['job-1', 'job-2']);
+        self::assertSame([], $this->callSummary());
+        self::assertSame([], $this->log->recordsWithMessage('flowable.external_worker.start'));
         self::assertSame([], $runner->heldJobIds());
+    }
+
+    public function testTopicClaimedByTwoHandlersFailsBeforeTheFirstAcquireWithoutAnExplicitTopic(): void
+    {
+        $this->batches = [$this->jobs(2)];
+        $runner = $this->runnerWithHandlers([
+            $this->handler([self::TOPIC], $this->completes()),
+            $this->handler([self::TOPIC], $this->completes()),
+        ]);
+
+        try {
+            $runner->run(self::WORKER, [], once: true, idleSleepSeconds: 0);
+            self::fail('The doubly claimed topic was not reported.');
+        } catch (\LogicException $e) {
+            self::assertStringContainsString('"topic-a" is claimed by two handlers', $e->getMessage());
+        }
+
+        self::assertSame([], $this->callSummary());
+        self::assertSame([], $runner->heldJobIds());
+    }
+
+    public function testExplicitTopicWithoutAnyHandlerIsStillAcquiredAndReleased(): void
+    {
+        $this->batches = [$this->jobs(1)];
+        $runner = $this->runnerWithHandlers([
+            $this->handler(['other-topic'], $this->completes()),
+        ]);
+
+        $processed = $runner->run(self::WORKER, [self::TOPIC], once: true, idleSleepSeconds: 0);
+
+        self::assertSame(0, $processed);
+        self::assertSame(['acquireExternalWorkerJobs', 'unacquireExternalWorkerJob:job-1'], $this->callSummary());
     }
 
     public function testFailedUnacquireOfAnUnhandledTopicReleasesTheRestAndKeepsTheOriginalError(): void

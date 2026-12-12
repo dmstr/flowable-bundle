@@ -4,6 +4,12 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
+## [Unreleased]
+
+### Fixed
+
+- **External worker: a topic claimed by two handlers is reported before the first acquire** (`ExternalWorkerRunner::run()`, `flowable:external-worker:run`) ([#38](https://github.com/dmstr/flowable-bundle/issues/38)). With an explicit `--topic`, the registry was first asked for a handler inside the poll loop, so the `LogicException` came only after a batch had been acquired and then released again. `run()` now resolves the handler of every requested topic before it resolves the client and acquires, so the worker stops without having talked to the engine. A topic without any handler is unchanged: it is still polled and its jobs are unacquired with `reason: "unhandled_topic"`. The start without `--topic` already failed before the first acquire.
+
 ## [0.20.0] - 2026-12-10
 
 Adds a runner that migrates running process instances along the application's model migrations, with the command `flowable:process:migrate` ([#42](https://github.com/dmstr/flowable-bundle/issues/42)). It builds on the client calls of 0.19.0. Adds the model version file that labels each deployment, and a command that deploys a process bundle directory once per change. No existing behaviour changes.

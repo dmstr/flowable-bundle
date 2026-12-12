@@ -129,6 +129,8 @@ class ExternalWorkerRunner
             return 0;
         }
 
+        $this->assertHandlerWiring($topics);
+
         $client = $this->resolveClient($apiConfiguration);
         $deadline = $timeLimit !== null ? microtime(true) + $timeLimit : null;
         $processed = 0;
@@ -177,6 +179,23 @@ class ExternalWorkerRunner
         }
 
         return $processed;
+    }
+
+    /**
+     * Resolve the handler of every requested topic before the first acquire, so
+     * a wiring error (two handlers claiming one topic) stops the worker before it
+     * has locked a single job. The registry builds its whole map on first use and
+     * throws then, so with an explicit topic list this is the first call that
+     * does. A topic without any handler is not an error here: it stays the
+     * `unacquire` path of pollTopic().
+     *
+     * @param list<string> $topics
+     */
+    private function assertHandlerWiring(array $topics): void
+    {
+        foreach ($topics as $topic) {
+            $this->registry->get($topic);
+        }
     }
 
     /**
