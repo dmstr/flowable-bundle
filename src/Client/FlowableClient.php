@@ -162,14 +162,16 @@ final class FlowableClient implements FlowableClientInterface
         $path = '/service/runtime/process-instances/'.self::idSegment($processInstanceId).'/validate-migration';
         $response = $this->request('POST', $path, [], $document, self::MIGRATION_VALIDATE_TIMEOUTS);
         $content = $this->content($response);
-        $result = json_decode($content, true);
+        // Decoded to objects, not arrays: `{}` and `{"0": "a"}` must not
+        // pass for the lists `[]` and `["a"]`.
+        $result = json_decode($content);
 
         // The engine's answer carries `validationMessages` (a list of
         // strings), empty when the instance can be migrated. Anything else
         // (empty body, a proxy's HTML page, another JSON shape) is not a
         // validation result and must not read as "can be migrated".
-        $messages = \is_array($result) ? ($result['validationMessages'] ?? null) : null;
-        if (!\is_array($messages) || !array_is_list($messages) || array_filter($messages, static fn (mixed $m): bool => !\is_string($m)) !== []) {
+        $messages = $result instanceof \stdClass ? ($result->validationMessages ?? null) : null;
+        if (!\is_array($messages) || array_filter($messages, static fn (mixed $m): bool => !\is_string($m)) !== []) {
             throw $this->unusableAnswer($response, 'POST', $this->baseUrl.$path, $content);
         }
 

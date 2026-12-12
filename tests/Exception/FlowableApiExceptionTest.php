@@ -25,6 +25,7 @@ final class FlowableApiExceptionTest extends TestCase
         yield 'engine 401' => [static fn () => FlowableApiException::fromUpstreamStatus(401, 'Unauthorized'), 502, FlowableApiException::BACKEND_ERROR];
         yield 'engine 403' => [static fn () => FlowableApiException::fromUpstreamStatus(403, null), 502, FlowableApiException::BACKEND_ERROR];
         yield 'engine 409' => [static fn () => FlowableApiException::fromUpstreamStatus(409, 'Conflict'), 502, FlowableApiException::BACKEND_ERROR];
+        yield 'unusable 2xx answer' => [static fn () => FlowableApiException::unusableAnswer(200), 502, FlowableApiException::UNUSABLE_ANSWER];
         yield 'unreachable' => [static fn () => FlowableApiException::unreachable(), 504, FlowableApiException::UNREACHABLE];
     }
 
