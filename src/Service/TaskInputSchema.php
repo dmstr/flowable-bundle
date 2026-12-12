@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 namespace Dmstr\Flowable\Service;
 
+use Dmstr\Flowable\Schema\FormSchemaDialect;
 use Dmstr\OpenApiJsonSchema\Interface\InputSchemaResolverInterface;
 
 /**
@@ -23,6 +24,7 @@ final class TaskInputSchema
 
     public function __construct(
         private readonly InputSchemaResolverInterface $resolver,
+        private readonly FormSchemaDialect $dialect = new FormSchemaDialect(),
     ) {
     }
 
@@ -50,14 +52,29 @@ final class TaskInputSchema
      */
     public function forTask(string $taskId, ?string $apiConfiguration = null): array
     {
-        return $this->resolve($taskId, $apiConfiguration) ?? self::withoutForm();
+        return $this->resolve($taskId, $apiConfiguration) ?? $this->withoutFormSchema();
     }
 
-    /** @return array<string,mixed> */
-    public static function withoutForm(): array
+    /**
+     * The open "no form" schema in the configured default dialect.
+     *
+     * @return array<string,mixed>
+     */
+    public function withoutFormSchema(): array
+    {
+        return self::withoutForm($this->dialect->default());
+    }
+
+    /**
+     * The open "no form" schema in the given dialect (draft-07 when none is
+     * given).
+     *
+     * @return array<string,mixed>
+     */
+    public static function withoutForm(string $dialect = FormSchemaDialect::DRAFT_07): array
     {
         return [
-            '$schema' => 'http://json-schema.org/draft-07/schema#',
+            '$schema' => $dialect,
             'title' => self::OPERATION.' input',
             'description' => 'This task has no form; complete without variables.',
             'type' => 'object',

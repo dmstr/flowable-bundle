@@ -35,6 +35,7 @@ final class TaskFormInputSchemaResolver implements InputSchemaResolverInterface
     public function __construct(
         private readonly FlowableClientLocator $locator,
         iterable $sources,
+        private readonly FormSchemaDialect $dialect = new FormSchemaDialect(),
     ) {
         $this->sources = $sources instanceof \Traversable
             ? iterator_to_array($sources, false)
@@ -99,10 +100,11 @@ final class TaskFormInputSchemaResolver implements InputSchemaResolverInterface
     private function envelope(array $fields, ?array $task): array
     {
         $taskName = \is_array($task) && isset($task['name']) ? (string) $task['name'] : null;
+        [$dialect, $fields] = $this->dialect->split($fields);
         $hasRequired = isset($fields['required']) && \is_array($fields['required']) && [] !== $fields['required'];
 
         $schema = [
-            '$schema' => 'http://json-schema.org/draft-07/schema#',
+            '$schema' => $dialect,
             'title' => self::OPERATION.' input',
             'description' => null !== $taskName
                 ? sprintf('Complete "%s" — provide the task form variables.', $taskName)

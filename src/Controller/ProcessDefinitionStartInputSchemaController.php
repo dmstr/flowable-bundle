@@ -5,6 +5,7 @@ declare(strict_types=1);
 
 namespace Dmstr\Flowable\Controller;
 
+use Dmstr\Flowable\Schema\FormSchemaDialect;
 use Dmstr\Flowable\Security\FlowablePermissions;
 use Dmstr\OpenApiJsonSchema\Interface\InputSchemaResolverInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -35,6 +36,7 @@ final class ProcessDefinitionStartInputSchemaController
     public function __construct(
         private readonly InputSchemaResolverInterface $resolver,
         private readonly AuthorizationCheckerInterface $authorizationChecker,
+        private readonly FormSchemaDialect $dialect = new FormSchemaDialect(),
     ) {
     }
 
@@ -51,7 +53,7 @@ final class ProcessDefinitionStartInputSchemaController
         }
 
         $schema = $this->resolver->resolve('flow_process_definition_start', $context) ?? [
-            '$schema' => 'http://json-schema.org/draft-07/schema#',
+            '$schema' => $this->dialect->default(),
             'title' => 'flow_process_definition_start input',
             'description' => 'This definition has no start form; start without variables.',
             'type' => 'object',

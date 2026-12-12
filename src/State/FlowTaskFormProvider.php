@@ -46,7 +46,7 @@ final class FlowTaskFormProvider extends AbstractFlowableProvider implements Pro
             if (null === $this->client($context)->findTask($taskId)) {
                 throw new NotFoundHttpException(sprintf('User task "%s" not found (unknown or already completed).', $taskId));
             }
-            $schema = TaskInputSchema::withoutForm();
+            $schema = $this->taskInputSchema->withoutFormSchema();
         }
 
         return FlowTaskForm::of($taskId, $schema);

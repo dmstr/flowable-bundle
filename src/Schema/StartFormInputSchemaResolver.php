@@ -40,6 +40,7 @@ final class StartFormInputSchemaResolver implements InputSchemaResolverInterface
     public function __construct(
         private readonly FlowableClientLocator $locator,
         iterable $sources,
+        private readonly FormSchemaDialect $dialect = new FormSchemaDialect(),
     ) {
         $this->sources = $sources instanceof \Traversable
             ? iterator_to_array($sources, false)
@@ -106,6 +107,7 @@ final class StartFormInputSchemaResolver implements InputSchemaResolverInterface
      */
     private function envelope(array $fields, ?array $definition): array
     {
+        [$dialect, $fields] = $this->dialect->split($fields);
         $definitionName = \is_array($definition) ? ($definition['name'] ?? $definition['key'] ?? null) : null;
         $hasRequired = isset($fields['required']) && \is_array($fields['required']) && [] !== $fields['required'];
 
@@ -129,7 +131,7 @@ final class StartFormInputSchemaResolver implements InputSchemaResolverInterface
         }
 
         $schema = [
-            '$schema' => 'http://json-schema.org/draft-07/schema#',
+            '$schema' => $dialect,
             'title' => self::OPERATION.' input',
             'description' => null !== $definitionName
                 ? sprintf('Start "%s" — provide the start form variables.', (string) $definitionName)
