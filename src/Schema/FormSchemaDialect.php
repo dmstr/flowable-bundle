@@ -49,7 +49,8 @@ final class FormSchemaDialect
     public function split(array $fields): array
     {
         $declared = $fields['$schema'] ?? null;
-        if (!\is_string($declared) || '' === $declared) {
+        // Only a non-blank string declares a dialect; it is kept as written.
+        if (!\is_string($declared) || '' === trim($declared)) {
             return [$this->default, $fields];
         }
         unset($fields['$schema']);

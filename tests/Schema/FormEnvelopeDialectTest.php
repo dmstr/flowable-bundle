@@ -54,6 +54,14 @@ final class FormEnvelopeDialectTest extends StateTestCase
         self::assertSame(self::DRAFT_2020_12, $dialect);
     }
 
+    public function testPaddedDeclarationIsHoistedUnchanged(): void
+    {
+        [$dialect, $fields] = (new FormSchemaDialect())->split(['$schema' => ' '.self::DRAFT_2020_12.' '] + self::FIELDS);
+
+        self::assertSame(' '.self::DRAFT_2020_12.' ', $dialect);
+        self::assertSame(self::FIELDS, $fields);
+    }
+
     public function testUndeclaredDialectIsTheDefaultDraft07(): void
     {
         [$dialect, $fields] = (new FormSchemaDialect())->split(self::FIELDS);
@@ -70,7 +78,7 @@ final class FormEnvelopeDialectTest extends StateTestCase
     }
 
     /**
-     * A `$schema` that is not a non-empty string is no declaration: it stays
+     * A `$schema` that is not a non-blank string is no declaration: it stays
      * under `variables` untouched and the default is used.
      */
     #[DataProvider('nonDeclarations')]
@@ -88,6 +96,7 @@ final class FormEnvelopeDialectTest extends StateTestCase
     public static function nonDeclarations(): iterable
     {
         yield 'empty string' => [''];
+        yield 'blank string' => ["  \t "];
         yield 'true' => [true];
         yield 'null' => [null];
         yield 'number' => [7];

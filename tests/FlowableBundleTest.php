@@ -59,7 +59,7 @@ final class FlowableBundleTest extends TestCase
     }
 
     #[DataProvider('invalidDefaultDialects')]
-    public function testFormSchemaDefaultDialectMustBeANonEmptyString(mixed $value): void
+    public function testFormSchemaDefaultDialectMustBeANonBlankString(mixed $value): void
     {
         $this->expectException(\Symfony\Component\Config\Definition\Exception\InvalidConfigurationException::class);
 
@@ -70,6 +70,7 @@ final class FlowableBundleTest extends TestCase
     public static function invalidDefaultDialects(): iterable
     {
         yield 'empty string' => [''];
+        yield 'blank string' => ['   '];
         yield 'true' => [true];
         yield 'number' => [7];
         yield 'null' => [null];
