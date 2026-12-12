@@ -6,9 +6,13 @@ All notable changes to this bundle. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+A worker whose handlers are wired wrongly now stops at its start instead of at its first job. Some starts that used to succeed now fail: this behaviour change is why the release is a minor.
+
 ### Fixed
 
-- **External worker: a topic claimed by two handlers is reported before the first acquire** (`ExternalWorkerRunner::run()`, `flowable:external-worker:run`) ([#38](https://github.com/dmstr/flowable-bundle/issues/38)). With an explicit `--topic`, the registry was first asked for a handler inside the poll loop, so the `LogicException` came only after a batch had been acquired and then released again. `run()` now resolves the handler of every requested topic before it resolves the client and acquires, so the worker stops without having talked to the engine. A topic without any handler is unchanged: it is still polled and its jobs are unacquired with `reason: "unhandled_topic"`. The start without `--topic` already failed before the first acquire.
+- **External worker: a topic claimed by two handlers is reported before the first acquire** (`ExternalWorkerRunner::run()`, `flowable:external-worker:run`) ([#38](https://github.com/dmstr/flowable-bundle/issues/38)). With an explicit `--topic`, the registry was first asked for a handler inside the poll loop, and only after an acquire that returned a job, so the `LogicException` came after a batch had been locked and then released again; a worker that never received a job never noticed. `run()` now asks the registry for the handlers before it resolves the client and acquires. The registry builds its map over all registered handlers, so a duplicate on any registered topic, requested or not, stops the worker at its start, and with an explicit `--topic` the tagged handler iterator is now consumed at start (all handler services are instantiated, and an iterator that throws does so there). The start without `--topic` already failed before the first acquire.
+  - Starts that used to succeed and now fail with the `LogicException` (exit code 1 through the command): a duplicate on the requested topic with an empty queue, e.g. `--topic=orders --once` on a quiet topic (before: exit 0, `Processed 0 job(s).`); a duplicate on a topic that was not requested, with any queue state; a duplicate with `timeLimit: 0`, `maxJobs: 0` or a stop requested before `run()`.
+  - A topic without any handler is unchanged: it is still polled and its jobs are unacquired with `reason: "unhandled_topic"`.
 
 ## [0.20.0] - 2026-12-10
 
@@ -329,6 +333,7 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 
 - `symfony/yaml` is required; `symfony/mcp-bundle` and `mcp/sdk` are suggested.
 
+[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.20.0...HEAD
 [0.20.0]: https://github.com/dmstr/flowable-bundle/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/dmstr/flowable-bundle/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/dmstr/flowable-bundle/compare/0.17.0...0.18.0
