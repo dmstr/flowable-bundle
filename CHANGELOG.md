@@ -10,12 +10,16 @@ The runtime form input schemas take their `$schema` from the form schema instead
 
 ### Added
 
-- Option **`form_schema.default_dialect`** (default `http://json-schema.org/draft-07/schema#`): the `$schema` of a task-form or start-form envelope whose form schema declares none, and of the open "no form" schemas of both `input_schema` endpoints and of `flowable_get_task_form`.
+- Option **`form_schema.default_dialect`** (default `http://json-schema.org/draft-07/schema#`, a non-blank string): the `$schema` of a task-form or start-form envelope whose form schema declares none, and of the open "no form" schemas of both `input_schema` endpoints and of `flowable_get_task_form`.
 - **`TaskInputSchema::withoutFormSchema()`**: the open "no form" schema in the configured default dialect. The static `TaskInputSchema::withoutForm()` takes an optional dialect and still returns draft-07 without one.
 
 ### Fixed
 
-- A `$schema` declared by a task or start form schema (e.g. `https://json-schema.org/draft/2020-12/schema`) is moved unchanged to the envelope root of `GET /tasks/{id}/input_schema`, `GET /process_definitions/{id}/input_schema` and `flowable_get_task_form`, and removed from `properties.variables`. Before, the root always said draft-07 and the declaration stayed inside `variables`, where it has no meaning. The dialect is decided in one place, `Schema\FormSchemaDialect`.
+- A `$schema` declared by a task or start form schema (e.g. `https://json-schema.org/draft/2020-12/schema`) is moved unchanged to the envelope root of `GET /tasks/{id}/input_schema`, `GET /process_definitions/{id}/input_schema` and `flowable_get_task_form`, and removed from `properties.variables`. Before, the root always said draft-07 and the declaration stayed inside `variables`, where it has no meaning (unless the form schema also declares `$id`, which makes it an embedded resource root; removing it there is harmless, the envelope root now carries the same value). Only a non-blank string counts as a declaration; any other value stays under `variables` and the default is used. The dialect is decided in one place, `Schema\FormSchemaDialect`.
+
+### Development
+
+- `tests/Schema/FormEnvelopeDialectTest.php`: hoisting of a declared dialect (also over a configured default, a padded value unchanged), the default for no declaration and for non-declarations (`""`, blank, `true`, `null`, a number, an array), for the task and the start envelope and both open "no form" schemas. `tests/Http/FormSchemaDialectEndpointTest.php`: a configured default and a dialect declared in a deployed form schema through the container, over both `input_schema` endpoints and `flowable_get_task_form`. `tests/Mcp/McpToolStateTest.php`: `flowable_get_task_form` without a form follows the configured default. `tests/FlowableBundleTest.php`: the option's default and its rejection of blank and non-string values.
 
 ## [0.20.0] - 2026-12-10
 

@@ -266,7 +266,9 @@ work exactly like task forms: put `flowable:formKey="<key>"` on the BPMN
 The envelope's `$schema` comes from the form schema: a `$schema` the form
 schema declares (e.g. `https://json-schema.org/draft/2020-12/schema`) moves
 unchanged to the envelope root and is removed from `variables`, where it
-would have no meaning as a subschema. A form schema without `$schema`, and
+would have no meaning as a subschema (unless the form schema also declares
+`$id`; the root then carries the same value). A blank or non-string
+`$schema` counts as none. A form schema without `$schema`, and
 the open schema of a task or definition without a form, get the bundle
 option `form_schema.default_dialect`, which is draft-07
 (`http://json-schema.org/draft-07/schema#`) unless configured.
