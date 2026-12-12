@@ -13,6 +13,7 @@ use Dmstr\Flowable\Schema\TaskFormSchemaSourceInterface;
 use Dmstr\Flowable\Service\TaskInputSchema;
 use Dmstr\Flowable\Tests\State\StateTestCase;
 use Dmstr\OpenApiJsonSchema\Interface\InputSchemaResolverInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 
@@ -66,6 +67,31 @@ final class FormEnvelopeDialectTest extends StateTestCase
         [$dialect] = (new FormSchemaDialect(self::DRAFT_2020_12))->split(self::FIELDS);
 
         self::assertSame(self::DRAFT_2020_12, $dialect);
+    }
+
+    /**
+     * A `$schema` that is not a non-empty string is no declaration: it stays
+     * under `variables` untouched and the default is used.
+     */
+    #[DataProvider('nonDeclarations')]
+    public function testNonStringOrEmptyDialectIsNoDeclaration(mixed $value): void
+    {
+        $fields = ['$schema' => $value] + self::FIELDS;
+
+        [$dialect, $kept] = (new FormSchemaDialect(self::DRAFT_2019_09))->split($fields);
+
+        self::assertSame(self::DRAFT_2019_09, $dialect);
+        self::assertSame($fields, $kept);
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function nonDeclarations(): iterable
+    {
+        yield 'empty string' => [''];
+        yield 'true' => [true];
+        yield 'null' => [null];
+        yield 'number' => [7];
+        yield 'array' => [[self::DRAFT_2020_12]];
     }
 
     // --- task form -------------------------------------------------------------------------

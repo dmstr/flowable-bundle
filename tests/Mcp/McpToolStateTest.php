@@ -14,6 +14,7 @@ use Dmstr\Flowable\ApiResource\Output\FlowProcessStatus;
 use Dmstr\Flowable\ApiResource\Output\FlowTaskForm;
 use Dmstr\Flowable\Client\FlowableClientInterface;
 use Dmstr\Flowable\Exception\FlowableApiException;
+use Dmstr\Flowable\Schema\FormSchemaDialect;
 use Dmstr\Flowable\Service\TaskInputSchema;
 use Dmstr\Flowable\State\DeploymentBundleProcessor;
 use Dmstr\Flowable\State\FlowExternalWorkerJobProvider;
@@ -261,6 +262,20 @@ final class McpToolStateTest extends StateTestCase
         $form = $this->formProvider($client, $resolver)->provide(self::mcpTool('flowable_get_task_form'), ['id' => 'task-1'], self::mcpContext(['id' => 'task-1'], ['id']));
 
         self::assertEquals(TaskInputSchema::withoutForm(), $form->schema);
+    }
+
+    public function testTaskFormWithoutFormUsesTheConfiguredDialect(): void
+    {
+        $resolver = $this->createStub(InputSchemaResolverInterface::class);
+        $resolver->method('resolve')->willReturn(null);
+        $client = $this->createStub(FlowableClientInterface::class);
+        $client->method('findTask')->willReturn(['id' => 'task-1']);
+        $dialect = 'https://json-schema.org/draft/2020-12/schema';
+
+        $provider = new FlowTaskFormProvider($this->locator($client), $this->requestStack(), new TaskInputSchema($resolver, new FormSchemaDialect($dialect)));
+        $form = $provider->provide(self::mcpTool('flowable_get_task_form'), ['id' => 'task-1'], self::mcpContext(['id' => 'task-1'], ['id']));
+
+        self::assertSame($dialect, $form->schema['$schema']);
     }
 
     public function testTaskFormOfAnUnknownTaskIsNotFound(): void

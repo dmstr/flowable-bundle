@@ -8,6 +8,7 @@ namespace Dmstr\Flowable\Tests;
 use Dmstr\Flowable\FlowableBundle;
 use Dmstr\Flowable\Metadata\McpToolSwitchResourceMetadataCollectionFactory;
 use Dmstr\Flowable\Service\McpToolInputSchemaFactory;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -57,11 +58,21 @@ final class FlowableBundleTest extends TestCase
         self::assertSame('https://json-schema.org/draft/2020-12/schema', $this->load([['form_schema' => ['default_dialect' => 'https://json-schema.org/draft/2020-12/schema']]])->getParameter('dmstr_flowable.form_schema.default_dialect'));
     }
 
-    public function testFormSchemaDefaultDialectMustNotBeEmpty(): void
+    #[DataProvider('invalidDefaultDialects')]
+    public function testFormSchemaDefaultDialectMustBeANonEmptyString(mixed $value): void
     {
         $this->expectException(\Symfony\Component\Config\Definition\Exception\InvalidConfigurationException::class);
 
-        $this->load([['form_schema' => ['default_dialect' => '']]]);
+        $this->load([['form_schema' => ['default_dialect' => $value]]]);
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function invalidDefaultDialects(): iterable
+    {
+        yield 'empty string' => [''];
+        yield 'true' => [true];
+        yield 'number' => [7];
+        yield 'null' => [null];
     }
 
     public function testDecoratorIsRegisteredWithTheSwitches(): void
