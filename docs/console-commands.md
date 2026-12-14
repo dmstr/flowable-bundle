@@ -11,7 +11,7 @@ Every REST operation has a matching command, 29 in all; the command names mirror
 | Option | Commands | Meaning |
 |---|---|---|
 | `--api-configuration`, `-c` | all except `flowable:process:versions` | first 8 characters or the full UUID, lowercase, of an active `flowable` configuration; without it the only active one is used, see [configuration.md](configuration.md#selecting-a-configuration) |
-| `--acting-user`, `-u` | write commands | the acting user's UUID, recorded on the audit channel and sent as `startUserId` where a process starts. Required by every write command except `flowable:dmn:rule:execute` (optional there) and `flowable:process:migrate --dry-run`; a write command without it aborts before anything is sent. |
+| `--acting-user`, `-u` | write commands | the acting user's UUID, recorded on the audit channel and sent as `startUserId` where a process starts. Required by every write command except `flowable:dmn:rule:execute` (optional there) and the `--dry-run` of `flowable:process:deploy` and `flowable:process:migrate`; a write command without it aborts before anything is sent. |
 | `--input`, `-i` / `--input-file`, `-f` | commands with a JSON body | the body as inline JSON or as a file, validated against the same input schema as the HTTP operation |
 | `--size`, `-s` | list commands | page size, default `30` |
 

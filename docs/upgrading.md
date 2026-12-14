@@ -46,7 +46,7 @@ Require `dmstr/api-platform-utils-bundle` `^0.8` and `dmstr/api-configuration-bu
 
 ## 0.10.x to 0.11.0
 
-0.10 checked fixed roles: the read operations required the application's base user role, all write operations and all 14 MCP tools required its administrator role. The job stacktrace and the two input-schema operations declared a role but did not enforce it, so any request that passed the firewall got them. 0.11 checks the permissions in [permissions.md](permissions.md), so an application without a voter for them loses all access after the upgrade. It also requires PHP >= 8.5, `symfony/expression-language` and `symfony/object-mapper`.
+0.10 checked fixed roles: the read operations required the application's base user role, all write operations and all 14 MCP tools required its administrator role. The job stacktrace and the two input-schema operations declared a role but did not enforce it, so any request that passed the firewall got them. 0.11 checks the permissions in [permissions.md](permissions.md), so an application without a voter for them loses all access after the upgrade. It also requires PHP >= 8.5, `dmstr/api-configuration-bundle` `^0.6` (and `doctrine/orm` `^3`), `symfony/expression-language` and `symfony/object-mapper`.
 
 The old behaviour is reproduced by mapping the former user role to `flowable:read` and the former administrator role to all 13 permissions. The map has no hierarchy, so the administrator needs `flowable:read` explicitly. A minimal voter, with `<your-admin-role>` and `<your-user-role>` replaced by the roles your application uses:
 

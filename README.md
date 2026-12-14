@@ -73,7 +73,7 @@ The application needs a security voter that decides these attributes. Without on
 
 ```bash
 # Start a process by key, then list its open tasks
-curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/ld+json" \
   -d '{"processDefinitionKey":"vacationRequest","businessKey":"request:42"}' \
   https://example.com/api/flowable/process_instances
 curl -H "Authorization: Bearer $TOKEN" \

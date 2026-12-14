@@ -152,7 +152,7 @@ are produced by the on-the-fly converter (no deployment `.schema.json`).
   ```bash
   curl --silent --request POST \
     --header "Authorization: Bearer $TOKEN" \
-    --header "Content-Type: application/json" \
+    --header "Content-Type: application/ld+json" \
     --data '{"variables":{"vacationApproved":"true"}}' \
     "https://app.example.com/api/flowable/tasks/<task-id>/complete"
   ```
@@ -166,3 +166,5 @@ are produced by the on-the-fly converter (no deployment `.schema.json`).
   ```
 
 See also: [forms.md](forms.md), [permissions.md](permissions.md), [console-commands.md](console-commands.md)
+
+<!-- - revised 2026-12-02 (0.18.0: OpenAPI document per caller, read after login) -->

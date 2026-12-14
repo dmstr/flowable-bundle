@@ -29,3 +29,7 @@ See [docs/development.md](docs/development.md).
 ## Permissions
 
 The bundle checks only `flowable:*` permissions (`Dmstr\Flowable\Security\FlowablePermissions`, registered as `za7_core.permission` tags in `config/services.yaml`) with `is_granted('<permission>')` and subject `null`. No `ROLE_*` name appears in `src/` or `config/`, and in the docs only in the example mapping and voter of `docs/permissions.md`: the application maps permissions to roles through its own voter. A new operation or tool gets a permission constant, a tag and a test, and the permission table in `docs/permissions.md` is updated in the same change.
+
+<!-- - revised 2026-10-08 (PHPUnit suite) -->
+<!-- - revised 2026-10-28 (PHP 8.5, CI, kernel tests, permissions) -->
+<!-- - revised 2026-11-26 (tests use SQLite in memory) -->
