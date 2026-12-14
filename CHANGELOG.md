@@ -4,6 +4,12 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
+## [Unreleased]
+
+### Development
+
+- `EngineIdRuleTest` accepts 404 for the encoded dot segments `%2e` and `%2e%2e`: recent `symfony/routing` releases refuse a path with a `.` or `..` segment before matching, so the request ends in the router instead of the id rule. It still asserts that no request reaches the engine.
+
 ## [0.20.0] - 2026-12-10
 
 Adds a runner that migrates running process instances along the application's model migrations, with the command `flowable:process:migrate` ([#42](https://github.com/dmstr/flowable-bundle/issues/42)). It builds on the client calls of 0.19.0. Adds the model version file that labels each deployment, and a command that deploys a process bundle directory once per change. No existing behaviour changes.

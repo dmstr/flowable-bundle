@@ -22,8 +22,6 @@ final class EngineIdRuleTest extends ApiTestCase
      */
     public static function invalidPathIds(): iterable
     {
-        yield 'dot-dot' => ['%2e%2e'];
-        yield 'dot' => ['%2e'];
         yield 'literal %2e%2e' => ['%252e%252e'];
         yield 'unicode' => ['t%C3%A4sk'];
         yield 'leading dot' => ['.abc'];
@@ -37,6 +35,28 @@ final class EngineIdRuleTest extends ApiTestCase
         self::assertSame(400, $response->getStatusCode(), (string) $response->getContent());
         self::assertStringContainsString('Invalid Flowable id', (string) $response->getContent());
         self::assertSame([], $this->engine()->requests, 'a rejected id reached the engine');
+    }
+
+    /**
+     * Encoded dot segments. Recent symfony/routing releases refuse a path
+     * with a "." or ".." segment before matching (404), older ones let it
+     * through to the id rule (400). Either way no request reaches the engine.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function dotSegmentIds(): iterable
+    {
+        yield 'dot-dot' => ['%2e%2e'];
+        yield 'dot' => ['%2e'];
+    }
+
+    #[DataProvider('dotSegmentIds')]
+    public function testHttpRejectsADotSegmentWithoutEngineRequest(string $encodedId): void
+    {
+        $response = $this->requestAs('GET', self::FLOWABLE . '/tasks/' . $encodedId, [P::roleFor(P::READ)]);
+
+        self::assertContains($response->getStatusCode(), [400, 404], (string) $response->getContent());
+        self::assertSame([], $this->engine()->requests, 'a dot segment reached the engine');
     }
 
     /**
