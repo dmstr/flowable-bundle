@@ -14,7 +14,7 @@ use Dmstr\Flowable\ApiResource\FlowDeployment;
  *
  * Reads a multipart/form-data upload directly off the request (deserialize is
  * disabled): the binary "file" part plus optional deployment-name,
- * deployment-source, category and tenantId form fields. The acting za7 user is
+ * deployment-source, category and tenantId form fields. The acting app user is
  * recorded on the bundle's audit channel — Flowable deployments carry no
  * variables, so there is no actor marker to propagate (unlike start/trigger).
  *

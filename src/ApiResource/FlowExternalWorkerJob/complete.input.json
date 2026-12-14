@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://za7.example.com/schemas/flow-external-worker-job-complete-input.json",
+  "$id": "https://github.com/dmstr/flowable-bundle/schemas/flow-external-worker-job-complete-input.json",
   "title": "flow_external_worker_job_complete input",
   "description": "Input for reporting an acquired external worker job as done. The variables become process variables, so the following BPMN steps can read the worker's result.",
   "type": "object",

@@ -3,14 +3,13 @@
 # Tenant and user handling
 
 How the pass-through bundle treats the **acting user** and the **tenant id**,
-and the recommended za7 deployment model.
+and the recommended deployment model.
 
 ## Acting user — server-derived, never client input
 
 The acting user is **not** taken from the request body. It is read from the
-security context — the authenticated user's identifier (Keycloak JWT `sub`) —
-via `ActingUserResolver::currentUserId()`. This makes it non-spoofable
-(design **D7**).
+security context — the authenticated user's identifier (e.g. the JWT `sub`) —
+via `ActingUserResolver::currentUserId()`. This makes it non-spoofable.
 
 - **Type**: optional string (`?string`). If no user can be resolved, it is
   simply omitted — it is **never required** and never causes an error.
@@ -34,7 +33,7 @@ There is nothing for callers to set: the user is always resolved automatically.
 `tenantId` is a **free, optional string** on all resources
 (`FlowDeployment`, `FlowProcessInstance`, `FlowProcessDefinition`, `FlowTask`).
 It is mapped from the engine response (`fromApi()`) and passed through
-unchanged — there is no za7-side validation against a tenant registry.
+unchanged — the bundle does not validate it against a tenant registry.
 
 Filtering by `tenantId` is only wired on **deployments**:
 
@@ -52,9 +51,9 @@ deployment model below before doing so.
 
 ## Deployment model: one engine per customer
 
-The za7 default is **one Flowable engine per customer**. Tenant isolation
-happens at the engine/deployment level, not via `tenantId`. This matches the
-single-tenant-per-deployment model used across za7.
+The recommended model is **one Flowable engine per customer**. Tenant isolation
+happens at the engine/deployment level, not via `tenantId`, which fits
+applications that run one deployment per customer.
 
 Consequences:
 
@@ -65,7 +64,7 @@ Consequences:
   tenant. The existing deployment filter is harmless and stays as a pure
   pass-through for engines that do use Flowable multitenancy internally.
 - **Use `businessKey` as the correlation key instead of the tenant.** Set it on
-  start/create (e.g. `customer:<uuid>`, `project:<uuid>`, or a za7 entity IRI)
+  start/create (e.g. `customer:<uuid>`, `project:<uuid>`, or an entity IRI of the application)
   so instances can be found again without engine-internal ids. `businessKey` is
   accepted on both start endpoints and is a list filter on
   `FlowProcessInstance`.

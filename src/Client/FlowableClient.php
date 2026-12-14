@@ -715,7 +715,7 @@ final class FlowableClient implements FlowableClientInterface
      */
     private function multipartBody(array $fields, string $fileField, string $filename, string $content): array
     {
-        $boundary = 'za7flowable'.bin2hex(random_bytes(16));
+        $boundary = 'flowable'.bin2hex(random_bytes(16));
         $eol = "\r\n";
         $body = '';
 

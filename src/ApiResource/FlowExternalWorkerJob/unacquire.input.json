@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://za7.example.com/schemas/flow-external-worker-job-unacquire-input.json",
+  "$id": "https://github.com/dmstr/flowable-bundle/schemas/flow-external-worker-job-unacquire-input.json",
   "title": "flow_external_worker_job_unacquire input",
   "description": "Input for releasing the lock on an acquired external worker job. The job becomes acquirable again WITHOUT consuming one of its retries — the right report when the worker cannot do the work at all (no handler for the topic, or a shutdown while the job was held).",
   "type": "object",

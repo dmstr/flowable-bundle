@@ -28,7 +28,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * declare and reports the outcomes back to the engine.
  *
  * No --acting-user: the identity the engine records for these operations is the
- * worker id, not a za7 user.
+ * worker id, not a app user.
  *
  * Signals: SIGTERM/SIGINT ask the runner to stop, which finishes the job in
  * flight, unacquires whatever is still locked and exits 0 — so a container stop

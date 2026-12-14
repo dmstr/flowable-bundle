@@ -25,7 +25,7 @@ final class DeploymentUploadCommand extends AbstractFlowableCommand
     protected function configure(): void
     {
         $this->addApiConfigurationOption();
-        $this->addOption('acting-user', 'u', InputOption::VALUE_REQUIRED, 'Acting za7 user UUID (recorded on the audit channel)');
+        $this->addOption('acting-user', 'u', InputOption::VALUE_REQUIRED, 'Acting user UUID (recorded on the audit channel)');
         $this->addOption('file', 'f', InputOption::VALUE_REQUIRED, 'Path to the resource file to deploy');
         $this->addOption('name', null, InputOption::VALUE_REQUIRED, 'Deployment name (defaults to the file name)');
         $this->addOption('source', null, InputOption::VALUE_REQUIRED, 'Deployment source marker');

@@ -16,7 +16,7 @@ An HTTP service task fetches a collection; a small expression step lifts the row
 </serviceTask>
 
 <serviceTask id="extractRows" name="Take rows"
-             flowable:expression="${execution.setVariable('landkreise', listResponseBody.get('hydra:member'))}"/>
+             flowable:expression="${execution.setVariable('districts', listResponseBody.get('hydra:member'))}"/>
 
 <userTask id="choose" flowable:formKey="collection-table"/>
 ```
@@ -27,16 +27,16 @@ The form field points at that variable:
 {
   "type": "object",
   "properties": {
-    "landkreise": {
+    "districts": {
       "type": "array",
       "x-format": "table-object",
-      "x-process-data-var": "landkreise",
+      "x-process-data-var": "districts",
       "items": {
         "type": "object",
         "properties": {
-          "externeNummer": { "type": "integer", "title": "Kreisnummer" },
+          "number": { "type": "integer", "title": "District number" },
           "name": { "type": "string", "title": "Name" },
-          "gewaehlt": { "type": "boolean", "title": "Selected", "default": false }
+          "selected": { "type": "boolean", "title": "Selected", "default": false }
         }
       }
     }
@@ -48,11 +48,11 @@ The form field points at that variable:
 
 ```json
 {
-  "landkreise": {
+  "districts": {
     "type": "array",
     "x-format": "table-object",
     "default": [
-      { "@id": "/api/landkreis/003ba4df-…", "@type": "Landkreis", "externeNummer": 117, "name": "Göppingen" },
+      { "@id": "/api/districts/003ba4df-…", "@type": "District", "number": 117, "name": "Northfield" },
       "… 43 more …"
     ],
     "items": { "…": "unchanged" }
@@ -60,7 +60,7 @@ The form field points at that variable:
 }
 ```
 
-Completing the task posts the (edited) rows back under `variables.landkreise`; `FlowableVariableMapper` stores them as engine type `json` — in the **same** variable the field read from.
+Completing the task posts the (edited) rows back under `variables.districts`; `FlowableVariableMapper` stores them as engine type `json` — in the **same** variable the field read from.
 
 ## A variable name, not a path
 
@@ -86,7 +86,7 @@ Three substitutions can appear in one schema; they are separated by concern:
 
 | Syntax | Resolved | By | For |
 | --- | --- | --- | --- |
-| `{{ name }}` inside a string | server, at request time | `ProcessVariablePlaceholderResolver` | scalars — e.g. `x-collection: "/api/user?rolle=aussendienst_{{ kreisnummer }}"` |
+| `{{ name }}` inside a string | server, at request time | `ProcessVariablePlaceholderResolver` | scalars — e.g. `x-collection: "/api/users?role=field_service_{{ districtNumber }}"` |
 | `x-process-data-var: "name"` on a field | server, at request time | `FormPrefillResolver` | whole values — arrays, objects, scalars |
 | `{{ field.value }}` in `x-template` | client, live while typing | Jedison `x-watch` | other fields of the same form |
 
@@ -94,6 +94,6 @@ The dotted `{{ x.value }}` form is Jedison's and must stay untouched on the serv
 
 ## Verified
 
-Against flowable-rest 8.0.0 (za7-fogu-api, 2026-07-29), fixture `http-collection-table.bpmn20.xml`: an HTTP task fetched a protected collection of the app's own API (44 rows), the `extractRows` expression step lifted `hydra:member` into `landkreise` — confirming that JUEL can call `.get('…')` on a `json` variable, including a key containing a colon — and the following user task was served with all 44 rows in `default`, keyword removed. Two rows were marked and posted back with `POST …/tasks/{id}/complete` → 204; `landkreise` then held the edited rows as type `json`, each row's `@id` intact. Pointing the field at a variable no step fills leaves the keyword in the served schema with no `default`.
+Against flowable-rest 8.0.0 in a consuming application (2026-07-29), fixture `http-collection-table.bpmn20.xml`: an HTTP task fetched a protected collection of the app's own API (44 rows), the `extractRows` expression step lifted `hydra:member` into `districts` — confirming that JUEL can call `.get('…')` on a `json` variable, including a key containing a colon — and the following user task was served with all 44 rows in `default`, keyword removed. Two rows were marked and posted back with `POST …/tasks/{id}/complete` → 204; `districts` then held the edited rows as type `json`, each row's `@id` intact. Pointing the field at a variable no step fills leaves the keyword in the served schema with no `default`.
 
 Not exercised by that fixture: the reopen case, since it has only one user task — the round-trip property follows from writing back to the same variable rather than from a separate mechanism.

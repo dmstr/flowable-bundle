@@ -270,8 +270,8 @@ pair that composes the key live from the form variables:
   "type": "object",
   "x-businessKey": {
     "title": "Business Key",
-    "x-watch": { "jahr": "#/variables/jahr", "revierId": "#/variables/revierId" },
-    "x-template": "foo-{{ jahr.value }}-{{ revierId.value }}"
+    "x-watch": { "year": "#/variables/year", "regionId": "#/variables/regionId" },
+    "x-template": "order-{{ year.value }}-{{ regionId.value }}"
   },
   "properties": { "…": {} }
 }
@@ -289,9 +289,9 @@ step's form:
 
 ```json
 {
-  "landkreise": {
+  "districts": {
     "type": "array",
-    "x-process-data-var": "landkreise"
+    "x-process-data-var": "districts"
   }
 }
 ```

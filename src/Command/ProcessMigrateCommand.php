@@ -46,7 +46,7 @@ final class ProcessMigrateCommand extends AbstractFlowableCommand
     protected function configure(): void
     {
         $this->addApiConfigurationOption();
-        $this->addOption('acting-user', 'u', InputOption::VALUE_REQUIRED, 'Acting za7 user UUID, recorded on the audit channel (required unless --dry-run)');
+        $this->addOption('acting-user', 'u', InputOption::VALUE_REQUIRED, 'Acting user UUID, recorded on the audit channel (required unless --dry-run)');
         $this
             ->addOption('dry-run', null, InputOption::VALUE_NONE, 'Validate and report, write nothing')
             ->addOption('instance', null, InputOption::VALUE_REQUIRED, 'Process only this instance; on a target version its follow-up steps run again');
