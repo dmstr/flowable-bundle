@@ -7,6 +7,7 @@ namespace Dmstr\Flowable\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use Dmstr\Flowable\Schema\TaskFormInputSchemaResolver;
 
 /**
  * Completes a user task (POST /tasks/{id}/complete), recording the acting
@@ -21,6 +22,8 @@ final class TaskCompleteProcessor extends AbstractFlowableProcessor implements P
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): null
     {
         $body = $this->validatedBody($context);
+        $taskId = (string) ($uriVariables['id'] ?? '');
+        $this->validateFormInput(TaskFormInputSchemaResolver::OPERATION, $taskId, $body, $context);
         $client = $this->client($body, $context);
 
         $payload = ['action' => 'complete'];
@@ -29,7 +32,6 @@ final class TaskCompleteProcessor extends AbstractFlowableProcessor implements P
             $payload['variables'] = $variables;
         }
 
-        $taskId = (string) ($uriVariables['id'] ?? '');
         $this->audited(
             'task.complete',
             $context,
