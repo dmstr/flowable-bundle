@@ -54,7 +54,7 @@ against [`schema.json`](schema.json):
 
 ```json
 {
-    "base_url": "http://flowable-rest:8080/flowable-rest/service",
+    "base_url": "http://flowable-rest:8080/flowable-rest",
     "auth_type": "basic",
     "username": "rest-admin",
     "password": "..."
