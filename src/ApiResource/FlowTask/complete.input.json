@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/dmstr/flowable-bundle/schemas/flow-task-complete-input.json",
+  "$id": "urn:dmstr:flowable:schema:flow-task-complete-input",
   "title": "flow_task_complete input",
   "description": "Input for completing a user task.",
   "type": "object",

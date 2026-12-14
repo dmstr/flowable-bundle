@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/dmstr/flowable-bundle/schemas/flow-event-instance-create-input.json",
+  "$id": "urn:dmstr:flowable:schema:flow-event-instance-create-input",
   "title": "flow_event_instance_create input",
   "description": "Input for sending an event instance to an inbound channel of the event registry. Both an event definition reference and a channel definition reference are required — the engine rejects a body missing either.",
   "type": "object",

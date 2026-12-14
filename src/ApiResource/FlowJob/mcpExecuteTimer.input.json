@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/dmstr/flowable-bundle/schemas/flowable-system-execute-timer-job-input.json",
+  "$id": "urn:dmstr:flowable:schema:flowable-system-execute-timer-job-input",
   "title": "flowable_system_execute_timer_job input",
   "description": "Arguments of the MCP tool flowable_system_execute_timer_job besides the timer job id.",
   "type": "object",

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/dmstr/flowable-bundle/schemas/flowable-list-process-definitions-input.json",
+  "$id": "urn:dmstr:flowable:schema:flowable-list-process-definitions-input",
   "title": "flowable_list_process_definitions input",
   "description": "Arguments of the MCP tool flowable_list_process_definitions (filters of GET /flowable/process_definitions).",
   "type": "object",

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://github.com/dmstr/flowable-bundle/schemas/flow-process-definition-start-input.json",
+  "$id": "urn:dmstr:flowable:schema:flow-process-definition-start-input",
   "title": "flow_process_definition_start input",
   "description": "Input for starting a process instance from a definition.",
   "type": "object",

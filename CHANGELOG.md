@@ -8,7 +8,7 @@ All notable changes to this bundle. The format follows [Keep a Changelog](https:
 
 ### Changed
 
-- **Breaking:** the `$id` of every shipped schema (the operation input schemas under `src/ApiResource/` and `schema.json`) moved from `https://za7.example.com/schemas/` to `https://github.com/dmstr/flowable-bundle/schemas/`; the file names after `/schemas/` are unchanged. See [docs/upgrading.md](docs/upgrading.md).
+- **Breaking:** the `$id` of every shipped schema (the operation input schemas under `src/ApiResource/` and `schema.json`) moved from `https://za7.example.com/schemas/` to `urn:dmstr:flowable:schema:<name>`, where `<name>` is the former file name without `.json`. See [docs/upgrading.md](docs/upgrading.md).
 - README restructured into Introduction, Installation, Configuration, Usage and Features; the details moved to `docs/` (configuration, permissions, resources, errors and audit, console commands, MCP tools, forms, DMN and event registry, external worker, process deployment, instance migration, PHP client, upgrading, development). The permission contract is described without depending on a specific platform.
 - The `--acting-user` help text, code comments and the multipart boundary no longer name an internal platform; example data in docs and comments is English.
 - The package description names the DMN engine, event registry, external worker, MCP tools, process deployment and instance migration.
