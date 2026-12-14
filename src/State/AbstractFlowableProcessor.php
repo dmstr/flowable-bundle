@@ -151,12 +151,20 @@ abstract class AbstractFlowableProcessor
      */
     protected function client(array $body = [], array $context = []): FlowableClientInterface
     {
-        $id = self::configurationId($this->inputParam('apiConfiguration', $context));
-        if ($id === null) {
-            $id = self::configurationId($body['apiConfiguration'] ?? null);
-        }
+        return $this->locator->resolve($this->configurationSelector($body, $context));
+    }
 
-        return $this->locator->resolve($id);
+    /**
+     * The explicit apiConfiguration selector of this call (query string or
+     * MCP argument first, then the body), null for the implicit selection.
+     *
+     * @param array<string,mixed> $body decoded request body
+     * @param array<string,mixed> $context operation context (MCP arguments)
+     */
+    protected function configurationSelector(array $body = [], array $context = []): ?string
+    {
+        return self::configurationId($this->inputParam('apiConfiguration', $context))
+            ?? self::configurationId($body['apiConfiguration'] ?? null);
     }
 
     /**

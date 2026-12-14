@@ -24,7 +24,7 @@ use Dmstr\OpenApiJsonSchema\Interface\InputSchemaResolverInterface;
  */
 final class TaskFormInputSchemaResolver implements InputSchemaResolverInterface
 {
-    private const OPERATION = 'flow_task_complete';
+    public const string OPERATION = 'flow_task_complete';
 
     /** @var list<TaskFormSchemaSourceInterface> */
     private readonly array $sources;

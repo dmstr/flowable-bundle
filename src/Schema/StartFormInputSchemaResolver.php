@@ -29,7 +29,7 @@ use Dmstr\OpenApiJsonSchema\Interface\InputSchemaResolverInterface;
  */
 final class StartFormInputSchemaResolver implements InputSchemaResolverInterface
 {
-    private const OPERATION = 'flow_process_definition_start';
+    public const string OPERATION = 'flow_process_definition_start';
 
     /** @var list<TaskFormSchemaSourceInterface> */
     private readonly array $sources;
