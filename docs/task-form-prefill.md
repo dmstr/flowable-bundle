@@ -2,6 +2,8 @@
 
 # Task forms: the `x-process-data-var` extension
 
+[Documentation index](README.md) · [Package README](../README.md)
+
 A process step often produces the data the *next* step is supposed to work on: an `flowable:type="http"` service task reads a collection, a script task computes a list of candidates, a business-rule task returns rows. Until now that data could not reach the form. `GET /api/flowable/tasks/{id}/input_schema` serves a *schema*, and the only server-side substitution — `ProcessVariablePlaceholderResolver`, which fills `{{ token }}` inside strings — is limited to **scalars** by design: an array has no meaningful string form, so it resolves to an empty string.
 
 The `x-process-data-var` extension closes that gap for whole values. A field of an authored task-form schema names the process variable holding its data; `FormPrefillResolver` moves that variable's value into the field's `default`, which every JSON-schema form renderer already treats as the initial value. No client support is required.
@@ -97,3 +99,5 @@ The dotted `{{ x.value }}` form is Jedison's and must stay untouched on the serv
 Against flowable-rest 8.0.0 in a consuming application (2026-07-29), fixture `http-collection-table.bpmn20.xml`: an HTTP task fetched a protected collection of the app's own API (44 rows), the `extractRows` expression step lifted `hydra:member` into `districts` — confirming that JUEL can call `.get('…')` on a `json` variable, including a key containing a colon — and the following user task was served with all 44 rows in `default`, keyword removed. Two rows were marked and posted back with `POST …/tasks/{id}/complete` → 204; `districts` then held the edited rows as type `json`, each row's `@id` intact. Pointing the field at a variable no step fills leaves the keyword in the served schema with no `default`.
 
 Not exercised by that fixture: the reopen case, since it has only one user task — the round-trip property follows from writing back to the same variable rather than from a separate mechanism.
+
+See also: [forms.md](forms.md), [start-form-business-key.md](start-form-business-key.md)

@@ -2,6 +2,8 @@
 
 # Start forms: the `x-businessKey` extension
 
+[Documentation index](README.md) · [Package README](../README.md)
+
 The `businessKey` of a process instance is a caller-side value: the client sends it in the `start` request body, the engine stores it verbatim (see [tenant-and-user.md](tenant-and-user.md) for what to put in it). BPMN itself cannot declare a business key, so without further help every UI has to hard-code the composition rule ("build `order-<year>-<regionId>` from the form values") — per process, per client.
 
 The `x-businessKey` extension moves that rule into the **process deployment**: the authored start-form schema (`<formKey>.schema.json`, shipped in the same `.bar`/`.zip` as the BPMN, referenced via `flowable:formKey` on the `startEvent`) may carry a top-level `x-businessKey` object. `StartFormInputSchemaResolver` merges it over the default `businessKey` property of the start-operation envelope and strips it from the `variables` schema, so it configures the envelope field instead of becoming a form field.
@@ -64,5 +66,7 @@ Caveat for IRI-reference fields (`format: iri-reference` + `x-collection`): the 
 
 ## Related
 
-- README section "start forms" — deployment layout (`flowable:formKey` + `<formKey>.schema.json` in one `.bar`/`.zip`).
-- [tenant-and-user.md](tenant-and-user.md) — what to put into `businessKey` and why it replaces `tenantId` as the correlation key when every customer has its own engine.
+- [forms.md](forms.md): deployment layout (`flowable:formKey` and `<formKey>.schema.json` in one `.bar`/`.zip`).
+- [tenant-and-user.md](tenant-and-user.md): what to put into `businessKey` and why it replaces `tenantId` as the correlation key when every customer has its own engine.
+
+See also: [forms.md](forms.md), [task-form-prefill.md](task-form-prefill.md), [tenant-and-user.md](tenant-and-user.md)

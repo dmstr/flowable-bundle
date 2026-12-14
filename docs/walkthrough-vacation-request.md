@@ -2,6 +2,8 @@
 
 # Walkthrough: the `vacationRequest` process in the admin UI
 
+[Documentation index](README.md) · [Package README](../README.md)
+
 A step-by-step run through the classic Flowable **Vacation request** demo
 process using the API Platform Admin UI. It demonstrates the bundle's dynamic
 per-task form: the form shown before completing a user task is generated from
@@ -54,7 +56,7 @@ flowchart TD
 Open the admin UI and click **Sign in**. Authenticate with your identity
 provider. Starting and completing tasks requires the permissions `flowable:process_start` and
 `flowable:task_complete`, reading requires `flowable:read`; your application's permission
-voter maps them to roles (see the Security section of the README).
+voter maps them to roles (see [permissions.md](permissions.md)).
 
 ### 2. Open the process definition
 
@@ -162,4 +164,5 @@ are produced by the on-the-fly converter (no deployment `.schema.json`).
     --acting-user <user-uuid> \
     --input '{"variables":{"vacationApproved":"true"}}'
   ```
-<!-- - revised 2026-12-02 (0.18.0: OpenAPI document per caller, read after login) -->
+
+See also: [forms.md](forms.md), [permissions.md](permissions.md), [console-commands.md](console-commands.md)

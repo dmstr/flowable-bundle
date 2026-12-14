@@ -2,6 +2,8 @@
 
 # Tenant and user handling
 
+[Documentation index](README.md) · [Package README](../README.md)
+
 How the pass-through bundle treats the **acting user** and the **tenant id**,
 and the recommended deployment model.
 
@@ -74,3 +76,5 @@ not bundle logic — the bundle never composes or enforces it. A start-form
 schema can however declare how a UI should compose and display it, via the
 top-level `x-businessKey` extension: see
 [start-form-business-key.md](start-form-business-key.md).
+
+See also: [resources.md](resources.md), [start-form-business-key.md](start-form-business-key.md), [errors-and-audit.md](errors-and-audit.md#audit)

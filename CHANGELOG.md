@@ -4,6 +4,21 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** the `$id` of every shipped schema (the operation input schemas under `src/ApiResource/` and `schema.json`) moved from `https://za7.example.com/schemas/` to `https://github.com/dmstr/flowable-bundle/schemas/`; the file names after `/schemas/` are unchanged. See [docs/upgrading.md](docs/upgrading.md).
+- README restructured into Introduction, Installation, Configuration, Usage and Features; the details moved to `docs/` (configuration, permissions, resources, errors and audit, console commands, MCP tools, forms, DMN and event registry, external worker, process deployment, instance migration, PHP client, upgrading, development). The permission contract is described without depending on a specific platform.
+- The `--acting-user` help text, code comments and the multipart boundary no longer name an internal platform; example data in docs and comments is English.
+- The package description names the DMN engine, event registry, external worker, MCP tools, process deployment and instance migration.
+
+### Fixed
+
+- `symfony/monolog-bundle` is a runtime requirement: `config/services.yaml` binds the audit and error logger to `monolog.logger.flowable`, and without MonologBundle the container build failed.
+- The `base_url` example in the README ended with `/service`, which made every process engine call go to `/service/service/...`; it is the root of the `flowable-rest` web app.
+- `docker compose run --rm php` runs PHPUnit with `memory_limit=-1`; with the image default of 128M the suite ran out of memory.
+
 ## [0.20.0] - 2026-12-10
 
 Adds a runner that migrates running process instances along the application's model migrations, with the command `flowable:process:migrate` ([#42](https://github.com/dmstr/flowable-bundle/issues/42)). It builds on the client calls of 0.19.0. Adds the model version file that labels each deployment, and a command that deploys a process bundle directory once per change. No existing behaviour changes.
@@ -323,6 +338,7 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 
 - `symfony/yaml` is required; `symfony/mcp-bundle` and `mcp/sdk` are suggested.
 
+[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.20.0...HEAD
 [0.20.0]: https://github.com/dmstr/flowable-bundle/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/dmstr/flowable-bundle/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/dmstr/flowable-bundle/compare/0.17.0...0.18.0
@@ -338,11 +354,3 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 [0.9.0]: https://github.com/dmstr/flowable-bundle/compare/0.9.0-beta2...0.9.0
 [0.9.0-beta2]: https://github.com/dmstr/flowable-bundle/compare/0.9.0-beta1...0.9.0-beta2
 [0.9.0-beta1]: https://github.com/dmstr/flowable-bundle/compare/0.8.0...0.9.0-beta1
-
-<!-- - revised 2026-10-09 (0.9.0-beta2) -->
-<!-- - revised 2026-11-26 (0.13.0) -->
-<!-- - revised 2026-11-26 (0.14.0) -->
-<!-- - revised 2026-11-26 (0.15.0) -->
-<!-- - revised 2026-11-27 (0.16.0) -->
-<!-- - revised 2026-11-28 (release 0.17.0) -->
-<!-- - revised 2026-12-02 (release 0.18.0) -->
