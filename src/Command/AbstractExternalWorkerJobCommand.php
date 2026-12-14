@@ -14,7 +14,7 @@ use Symfony\Component\Console\Input\InputOption;
  * (complete, fail, bpmn-error, unacquire).
  *
  * Unlike the other write commands these take NO --acting-user: the identity the
- * engine checks is the worker id that holds the lock, not a app user. It is a
+ * engine checks is the worker id that holds the lock, not an app user. It is a
  * first-class option (--worker-id) because these commands exist mainly to
  * unstick a job by hand.
  */

@@ -24,7 +24,7 @@ use Symfony\Component\Serializer\Annotation\Groups;
  * Doctrine-less pass-through resource for Flowable process definitions.
  *
  * The collection lists ALL versions by default (no implicit latest=true);
- * pass ?latest=true to keep only the newest version per key (design D2).
+ * pass ?latest=true to keep only the newest version per key.
  * Reading requires `flowable:read`; starting an instance requires `flowable:process_start`.
  */
 #[ApiResource(

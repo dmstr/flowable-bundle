@@ -15,7 +15,7 @@ namespace Dmstr\Flowable\Client;
  * methods return the raw resource array or null when absent.
  *
  * Implementations MUST translate transport and HTTP failures into
- * Dmstr\Flowable\Exception\FlowableApiException (RFC 7807 mapping, design D11).
+ * Dmstr\Flowable\Exception\FlowableApiException (RFC 7807 mapping).
  */
 interface FlowableClientInterface
 {

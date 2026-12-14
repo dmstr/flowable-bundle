@@ -11,7 +11,7 @@ use Dmstr\Flowable\ApiResource\FlowProcessInstance;
 
 /**
  * Starts a process instance from a definition (POST /process_definitions/{id}/start).
- * The acting user's JWT sub is sent as startUserId (design D7).
+ * The acting user's JWT sub is sent as startUserId.
  *
  * @implements ProcessorInterface<mixed, FlowProcessInstance>
  */

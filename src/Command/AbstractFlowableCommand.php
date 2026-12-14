@@ -55,7 +55,7 @@ abstract class AbstractFlowableCommand extends Command
 
     /**
      * JSON payload options without --acting-user, for write commands whose actor
-     * is not a app user — e.g. the external worker commands, where the identity
+     * is not an app user — e.g. the external worker commands, where the identity
      * that matters to the engine is the worker id.
      */
     protected function addInputOptions(): void
@@ -72,7 +72,7 @@ abstract class AbstractFlowableCommand extends Command
     }
 
     /**
-     * The acting user is mandatory for write commands (decision 2026-06-16):
+     * The acting user is mandatory for write commands:
      * without it the command aborts and nothing is sent to the engine.
      */
     protected function requireActingUser(InputInterface $input): string

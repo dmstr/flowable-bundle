@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 
 /**
- * Shared concerns for the synchronous Flowable write processors (design D8):
+ * Shared concerns for the synchronous Flowable write processors:
  * raw-body access, client resolution (explicit apiConfiguration from query or
  * body, else implicit), bundle-local schema paths, and variable mapping.
  *

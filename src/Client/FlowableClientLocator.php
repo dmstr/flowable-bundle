@@ -17,7 +17,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
  * Resolves the FlowableClient to use for a request from an ApiConfiguration of
- * type "flowable" (design D4):
+ * type "flowable":
  *   1. explicit selector: the first 8 characters or the full UUID of an
  *      active "flowable" configuration, lowercase, the same `uuidSelector`
  *      pattern the input schemas carry (src/Schema/api-configuration.json);

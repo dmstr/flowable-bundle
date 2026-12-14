@@ -23,7 +23,7 @@ use Symfony\Component\Serializer\Annotation\Groups;
 /**
  * Doctrine-less pass-through resource for Flowable historic process instances
  * (completed and running). Read-only; runtime instances leave the runtime once
- * finished, so this is where completed Vorgänge are found.
+ * finished, so this is where completed process instances are found.
  */
 #[ApiResource(
     shortName: 'FlowHistoricProcessInstance',

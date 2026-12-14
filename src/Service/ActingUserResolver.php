@@ -10,9 +10,9 @@ use Symfony\Bundle\SecurityBundle\Security;
 /**
  * Resolves the acting app user to propagate to Flowable as startUserId.
  *
- * The value is the authenticated user's identifier (Keycloak JWT "sub"),
+ * The value is the authenticated user's identifier (e.g. the JWT `sub`),
  * read from the security context — never from client input, so it cannot be
- * spoofed (design D7).
+ * spoofed.
  */
 final class ActingUserResolver
 {

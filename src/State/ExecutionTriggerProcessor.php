@@ -10,7 +10,7 @@ use ApiPlatform\State\ProcessorInterface;
 
 /**
  * Triggers a waiting execution (POST /executions/{id}/trigger), recording the
- * acting user as the triggeredBy variable (design D7).
+ * acting user as the triggeredBy variable.
  *
  * The {id} is a Flowable execution id (a child/leaf execution that references a
  * flow element), not a process-instance id — Flowable rejects triggering the
