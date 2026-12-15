@@ -4,7 +4,7 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
-## [Unreleased]
+## [0.23.0] - 2026-12-15
 
 Makes `validateProcessInstanceMigration()` fail closed ([#45](https://github.com/dmstr/flowable-bundle/issues/45)): an answer that is not a validation result no longer reads as "can be migrated". A caller that relied on an empty or unreadable answer returning an empty list now gets an exception.
 
@@ -381,7 +381,8 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 
 - `symfony/yaml` is required; `symfony/mcp-bundle` and `mcp/sdk` are suggested.
 
-[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.22.0...HEAD
+[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.23.0...HEAD
+[0.23.0]: https://github.com/dmstr/flowable-bundle/compare/0.22.0...0.23.0
 [0.22.0]: https://github.com/dmstr/flowable-bundle/compare/0.21.0...0.22.0
 [0.21.0]: https://github.com/dmstr/flowable-bundle/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/dmstr/flowable-bundle/compare/0.19.0...0.20.0

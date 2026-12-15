@@ -6,6 +6,15 @@
 
 Steps for the releases that need action. All other changes, and the full list of each breaking change, are in the [CHANGELOG](../CHANGELOG.md).
 
+## 0.22.x to 0.23.0
+
+Affected is code that calls the PHP client directly, and the migration runner (`flowable:process:migrate`): where the engine's validation answer is unusable, it now skips the instance with the message instead of migrating it. The HTTP resources and MCP tools need no change.
+
+1. `validateProcessInstanceMigration()` now throws a `FlowableApiException` (status 502) when the engine's answer carries no `validationMessages` list of strings, where it returned an empty list before. An empty list still means the instance can be migrated. Code that treats every exception of the call as "cannot be migrated" keeps working; code that expected an empty list for an empty or unreadable answer has to catch the exception.
+2. `setProcessInstanceVariables()` now rejects an entry without a `value` key with `\InvalidArgumentException`. Pass `'value' => null` explicitly where a missing key was meant as `null`.
+
+An engine configured to omit empty collections from its JSON would answer `{}` for an instance that can be migrated, and that answer is now a 502. Check a validation against your engine once after the upgrade.
+
 ## 0.21.x to 0.22.0
 
 The `$id` of every schema the bundle ships moved from `https://za7.example.com/schemas/<name>.json` to `urn:dmstr:flowable:schema:<name>`: the operation input schemas under `src/ApiResource/`, which appear in the OpenAPI request bodies and the form-schema endpoints, and the `flowable` configuration schema `schema.json`. `<name>` is the former file name without `.json`, and everything else in the schemas is unchanged. The new ids are URNs, like those of the other dmstr bundles: they name a schema and are not meant to be fetched.
