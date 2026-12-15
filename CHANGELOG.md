@@ -8,6 +8,10 @@ All notable changes to this bundle. The format follows [Keep a Changelog](https:
 
 A worker whose handlers are wired wrongly now stops at its start instead of at its first job. Some starts that used to succeed now fail: this behaviour change is why the release is a minor.
 
+### Added
+
+- `Service\FormInputValidator::assertValid()`: the form check of `validate()` without the switch `dmstr_flowable.forms.validate_input`, for an application that validates at a place of its own: the original request body before it adds server-side variables the form does not name, or before a decorator of the processor writes. Such an application leaves the switch off, otherwise the bundle's processor checks the changed body again. `validate()` and the switch behave as before.
+
 ### Changed
 
 - **Breaking:** the `$id` of every shipped schema (the operation input schemas under `src/ApiResource/` and `schema.json`) moved from `https://za7.example.com/schemas/` to `urn:dmstr:flowable:schema:<name>`, where `<name>` is the former file name without `.json`. See [docs/upgrading.md](docs/upgrading.md).

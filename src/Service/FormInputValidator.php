@@ -19,9 +19,17 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
  * declares (required fields, types, enums, bounds) holds for a direct API
  * call as well, not only in the client that renders the form.
  *
- * Off unless `dmstr_flowable.forms.validate_input` is true. A task or
- * definition without a form is not validated here; the static input file of
- * the operation, which the processor checks first, stays the only contract.
+ * {@see self::validate()} is what the bundle's processors call: off unless
+ * `dmstr_flowable.forms.validate_input` is true. {@see self::assertValid()}
+ * is the same check without the switch, for an application that validates at
+ * a place of its own, e.g. the original request body before it adds
+ * server-side variables the form does not name, or before a decorator of the
+ * processor writes. Such an application leaves the switch off.
+ *
+ * A task or definition without a form is not validated here; the static
+ * input file of the operation stays the only contract. Both methods expect a
+ * body that is already valid against that file (the processors check it
+ * first).
  *
  * The form schema describes `variables` as a map. A body that sends the
  * explicit list `[{name, value, type}]` is validated as the map
@@ -50,7 +58,22 @@ final class FormInputValidator
      */
     public function validate(string $operationName, string $id, string $rawBody, ?string $apiConfiguration = null): void
     {
-        if (!$this->enabled || '' === $id) {
+        if ($this->enabled) {
+            $this->assertValid($operationName, $id, $rawBody, $apiConfiguration);
+        }
+    }
+
+    /**
+     * Like {@see self::validate()}, whatever the switch says.
+     *
+     * @param string      $operationName    the operation the form resolver claims
+     * @param string      $id               task id or process definition id
+     * @param string      $rawBody          the JSON body, already valid against the static input file
+     * @param string|null $apiConfiguration the explicit selector of the call, null for the implicit one
+     */
+    public function assertValid(string $operationName, string $id, string $rawBody, ?string $apiConfiguration = null): void
+    {
+        if ('' === $id) {
             return;
         }
 
