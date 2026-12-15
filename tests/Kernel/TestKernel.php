@@ -53,6 +53,8 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  *   - `mcp`: the `dmstr_flowable.mcp` extension config, passed as given
  *     instead of the three switches on; values may be env placeholders such
  *     as `'%env(bool:FLOWABLE_MCP_READ)%'`;
+ *   - `forms`: the `dmstr_flowable.forms` extension config, e.g.
+ *     `['validate_input' => true]` (off otherwise, the bundle's default);
  *   - `parameters`: extra container parameters set by the "application",
  *     e.g. `['dmstr_flowable.mcp.read' => false]`;
  *   - `use_symfony_listeners`: API Platform's switch of that name (not set
@@ -111,7 +113,7 @@ final class TestKernel extends Kernel
     /** Public alias of the handler registry, set by the `external_worker_handlers` option */
     public const string WORKER_HANDLER_REGISTRY = 'test.flowable.external_worker_handler_registry';
 
-    private const array OPTIONS = ['mcp', 'parameters', 'use_symfony_listeners', 'api_platform_mcp', 'mcp_fixtures', 'external_worker_handlers', 'application_services', 'hydra_prefix'];
+    private const array OPTIONS = ['mcp', 'forms', 'parameters', 'use_symfony_listeners', 'api_platform_mcp', 'mcp_fixtures', 'external_worker_handlers', 'application_services', 'hydra_prefix'];
 
     /** The environment given to the constructor, without the options hash */
     private readonly string $variantOf;
@@ -286,6 +288,7 @@ final class TestKernel extends Kernel
         // its MCP tools when a switch is off
         $container->extension('dmstr_flowable', [
             'mcp' => $this->options['mcp'] ?? ['read' => true, 'write' => true, 'deploy' => true],
+            'forms' => $this->options['forms'] ?? [],
         ]);
 
         $container->extension('mcp', [
