@@ -13,10 +13,10 @@ namespace Dmstr\Flowable\Schema;
  * variable's value into the field's `default`, so a step that produced data can
  * hand it to the next step's form:
  *
- *   "landkreise": {
+ *   "districts": {
  *     "type": "array",
  *     "x-format": "table-object",
- *     "x-process-data-var": "landkreise"
+ *     "x-process-data-var": "districts"
  *   }
  *
  * is served as the same field carrying `"default": [ …rows… ]`.

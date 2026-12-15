@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://za7.example.com/schemas/flow-external-worker-job-acquire-input.json",
+  "$id": "urn:dmstr:flowable:schema:flow-external-worker-job-acquire-input",
   "title": "flow_external_worker_job_acquire input",
   "description": "Input for acquiring (locking) external worker jobs of a single topic. The engine locks up to numberOfTasks jobs for the given workerId; only that worker may then complete, fail or raise a BPMN error on them.",
   "type": "object",

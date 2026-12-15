@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://za7.example.com/schemas/flowable-system-list-deadletter-jobs-input.json",
+  "$id": "urn:dmstr:flowable:schema:flowable-system-list-deadletter-jobs-input",
   "title": "flowable_system_list_deadletter_jobs input",
   "description": "Arguments of the MCP tool flowable_system_list_deadletter_jobs (filters of GET /flowable/jobs?kind=deadletter; the kind is fixed).",
   "type": "object",

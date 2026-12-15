@@ -10,12 +10,12 @@ namespace Dmstr\Flowable\Client;
  *
  * Deliberately NOT a Dmstr\ApiConfiguration\ApiClient\RestApiClientInterface:
  * that hierarchy's domain methods (getProjects(), getTodos(), ...) are
- * za7-specific and meaningless for a BPMN engine (design D3). All list methods
+ * project-management specific and meaningless for a BPMN engine. All list methods
  * return the raw Flowable envelope ({ data, total, start, size, ... }); item
  * methods return the raw resource array or null when absent.
  *
  * Implementations MUST translate transport and HTTP failures into
- * Dmstr\Flowable\Exception\FlowableApiException (RFC 7807 mapping, design D11).
+ * Dmstr\Flowable\Exception\FlowableApiException (RFC 7807 mapping).
  */
 interface FlowableClientInterface
 {

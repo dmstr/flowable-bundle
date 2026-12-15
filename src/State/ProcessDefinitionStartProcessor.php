@@ -12,7 +12,7 @@ use Dmstr\Flowable\ApiResource\FlowProcessInstance;
 
 /**
  * Starts a process instance from a definition (POST /process_definitions/{id}/start).
- * The acting user's JWT sub is sent as startUserId (design D7).
+ * The acting user's JWT sub is sent as startUserId.
  *
  * @implements ProcessorInterface<mixed, FlowProcessInstance>
  */
@@ -31,7 +31,7 @@ final class ProcessDefinitionStartProcessor extends AbstractFlowableProcessor im
         if (isset($body['businessKey'])) {
             $payload['businessKey'] = $body['businessKey'];
         }
-        // startUserId is kept for engines that honour it; the za7 actor is also
+        // startUserId is kept for engines that honour it; the acting user is also
         // recorded as the startedBy variable since Flowable 7.2 ignores it.
         $variables = $this->variablesWithActor($body, 'startedBy');
         if ($variables !== []) {

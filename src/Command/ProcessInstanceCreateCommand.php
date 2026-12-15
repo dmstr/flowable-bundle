@@ -35,7 +35,7 @@ final class ProcessInstanceCreateCommand extends AbstractFlowableCommand
                     $payload[$key] = $body[$key];
                 }
             }
-            // startUserId is kept for engines that honour it; the za7 actor is
+            // startUserId is kept for engines that honour it; the acting user is
             // also recorded as the startedBy variable since Flowable 7.2 ignores it.
             $variables = $this->variableMapper->toFlowable($body['variables'] ?? null);
             $variables[] = ['name' => 'startedBy', 'value' => $actor, 'type' => 'string'];

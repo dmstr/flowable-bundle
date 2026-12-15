@@ -50,7 +50,7 @@ final class ProcessDeployCommand extends AbstractFlowableCommand
     protected function configure(): void
     {
         $this->addApiConfigurationOption();
-        $this->addOption('acting-user', 'u', InputOption::VALUE_REQUIRED, 'Acting za7 user UUID (recorded on the audit channel)');
+        $this->addOption('acting-user', 'u', InputOption::VALUE_REQUIRED, 'Acting user UUID (recorded on the audit channel)');
         $this
             ->addArgument('directory', InputArgument::REQUIRED, 'Bundle directory: flat, or with bpmn/, dmn/ and event-registry/')
             ->addOption('name', null, InputOption::VALUE_REQUIRED, 'Deployment name (default: directory name)')

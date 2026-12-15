@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://za7.example.com/schemas/flow-external-worker-job-bpmn-error-input.json",
+  "$id": "urn:dmstr:flowable:schema:flow-external-worker-job-bpmn-error-input",
   "title": "flow_external_worker_job_bpmn_error input",
   "description": "Input for raising a BPMN error from an acquired external worker job. Unlike fail (a technical failure the engine retries) this is a MODELLED outcome: the process continues along the error boundary event that catches the given errorCode.",
   "type": "object",
