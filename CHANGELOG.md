@@ -14,6 +14,12 @@ A worker whose handlers are wired wrongly now stops at its start instead of at i
   - Starts that used to succeed and now fail with the `LogicException` (exit code 1 through the command): a duplicate on the requested topic with an empty queue, e.g. `--topic=orders --once` on a quiet topic (before: exit 0, `Processed 0 job(s).`); a duplicate on a topic that was not requested, with any queue state; a duplicate with `timeLimit: 0`, `maxJobs: 0` or a stop requested before `run()`.
   - A topic without any handler is unchanged: it is still polled and its jobs are unacquired with `reason: "unhandled_topic"`.
 
+## [0.21.1] - 2026-12-15
+
+### Added
+
+- `Service\FormInputValidator::assertValid()`: the form check of `validate()` without the switch `dmstr_flowable.forms.validate_input`, for an application that validates at a place of its own: the original request body before it adds server-side variables the form does not name, or before a decorator of the processor writes. Such an application leaves the switch off, otherwise the bundle's processor checks the changed body again. `validate()` and the switch behave as before.
+
 ## [0.21.0] - 2026-12-15
 
 ### Added
