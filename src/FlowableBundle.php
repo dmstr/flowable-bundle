@@ -77,6 +77,16 @@ final class FlowableBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('forms')
+                    ->info('Form schemas of user tasks and start events.')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->booleanNode('validate_input')
+                            ->info('Validate the body of POST /tasks/{id}/complete and POST /process_definitions/{id}/start (and of their MCP tools) against the form schema the input_schema endpoints deliver; a violation is a 422. Off: only the static input file is checked.')
+                            ->defaultFalse()
+                        ->end()
+                    ->end()
+                ->end()
                 ->arrayNode('process_bundle')
                     ->info('flowable:process:deploy and its ProcessBundleDeployer.')
                     ->addDefaultsIfNotSet()
@@ -95,7 +105,7 @@ final class FlowableBundle extends AbstractBundle
     }
 
     /**
-     * @param array{mcp: array{read: bool, write: bool, deploy: bool}, process_bundle: array{marker_resource: string}} $config
+     * @param array{mcp: array{read: bool, write: bool, deploy: bool}, forms: array{validate_input: bool}, process_bundle: array{marker_resource: string}} $config
      */
     public function loadExtension(
         array $config,
@@ -109,6 +119,7 @@ final class FlowableBundle extends AbstractBundle
         $builder->setParameter('dmstr_flowable.mcp.read', $config['mcp']['read']);
         $builder->setParameter('dmstr_flowable.mcp.write', $config['mcp']['write']);
         $builder->setParameter('dmstr_flowable.mcp.deploy', $config['mcp']['deploy']);
+        $builder->setParameter('dmstr_flowable.forms.validate_input', $config['forms']['validate_input']);
         $builder->setParameter('dmstr_flowable.process_bundle.marker_resource', $config['process_bundle']['marker_resource']);
         $container->import(\dirname(__DIR__).'/config/services.yaml');
 
