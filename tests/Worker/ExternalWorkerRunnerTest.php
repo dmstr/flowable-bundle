@@ -21,9 +21,10 @@ use PHPUnit\Framework\TestCase;
 /**
  * Poll loop behaviour of {@see ExternalWorkerRunner}: what is reported, what
  * is counted and, above all, that every acquired job is either reported or
- * released when the loop ends — on a failed report, a stop request or a
- * wiring error. The runner is driven against a recording client stub through
- * its resolveClient() seam; the locator is never used.
+ * released when the loop ends — on a failed report or a stop request — and
+ * that a wiring error stops the worker before it acquires anything. The runner
+ * is driven against a recording client stub through its resolveClient() seam;
+ * the locator is never used.
  */
 final class ExternalWorkerRunnerTest extends TestCase
 {
@@ -117,30 +118,6 @@ final class ExternalWorkerRunnerTest extends TestCase
         self::assertSame([], $runner->heldJobIds());
     }
 
-    public function testTopicClaimedByTwoHandlersReleasesTheAcquiredBatch(): void
-    {
-        $this->batches = [$this->jobs(2)];
-        $runner = $this->runnerWithHandlers([
-            $this->handler([self::TOPIC], $this->completes()),
-            $this->handler([self::TOPIC], $this->completes()),
-        ]);
-
-        try {
-            $runner->run(self::WORKER, [self::TOPIC], once: true, idleSleepSeconds: 0);
-            self::fail('The doubly claimed topic was not reported.');
-        } catch (\LogicException $e) {
-            self::assertStringContainsString('"topic-a" is claimed by two handlers', $e->getMessage());
-        }
-
-        self::assertSame([
-            'acquireExternalWorkerJobs',
-            'unacquireExternalWorkerJob:job-1',
-            'unacquireExternalWorkerJob:job-2',
-        ], $this->callSummary());
-        $this->assertReleasedAtShutdown(['job-1', 'job-2']);
-        self::assertSame([], $runner->heldJobIds());
-    }
-
     public function testFailedUnacquireOfAnUnhandledTopicReleasesTheRestAndKeepsTheOriginalError(): void
     {
         $this->batches = [$this->jobs(2)];
@@ -166,6 +143,112 @@ final class ExternalWorkerRunnerTest extends TestCase
         self::assertSame('job-1', $failed[0]['context']['job']);
         $this->assertReleasedAtShutdown(['job-2']);
         self::assertSame([], $runner->heldJobIds());
+    }
+
+    // --- Wiring errors stop the worker before it acquires anything ---
+
+    public function testExplicitTopicClaimedByTwoHandlersFailsBeforeTheFirstAcquire(): void
+    {
+        $this->batches = [$this->jobs(2)];
+        $runner = $this->runnerWithHandlers([
+            $this->handler([self::TOPIC], $this->completes()),
+            $this->handler([self::TOPIC], $this->completes()),
+        ]);
+
+        try {
+            $runner->run(self::WORKER, [self::TOPIC], once: true, idleSleepSeconds: 0);
+            self::fail('The doubly claimed topic was not reported.');
+        } catch (\LogicException $e) {
+            self::assertStringContainsString('"topic-a" is claimed by two handlers', $e->getMessage());
+        }
+
+        self::assertSame([], $this->callSummary());
+        self::assertSame([], $this->log->recordsWithMessage('flowable.external_worker.start'));
+        self::assertSame([], $runner->heldJobIds());
+    }
+
+    public function testTopicClaimedByTwoHandlersFailsBeforeTheFirstAcquireWithoutAnExplicitTopic(): void
+    {
+        $this->batches = [$this->jobs(2)];
+        $runner = $this->runnerWithHandlers([
+            $this->handler([self::TOPIC], $this->completes()),
+            $this->handler([self::TOPIC], $this->completes()),
+        ]);
+
+        try {
+            $runner->run(self::WORKER, [], once: true, idleSleepSeconds: 0);
+            self::fail('The doubly claimed topic was not reported.');
+        } catch (\LogicException $e) {
+            self::assertStringContainsString('"topic-a" is claimed by two handlers', $e->getMessage());
+        }
+
+        self::assertSame([], $this->callSummary());
+        self::assertSame([], $runner->heldJobIds());
+    }
+
+    public function testExplicitTopicWithoutAnyHandlerIsStillAcquiredAndReleased(): void
+    {
+        $this->batches = [$this->jobs(1)];
+        $runner = $this->runnerWithHandlers([
+            $this->handler(['other-topic'], $this->completes()),
+        ]);
+
+        $processed = $runner->run(self::WORKER, [self::TOPIC], once: true, idleSleepSeconds: 0);
+
+        self::assertSame(0, $processed);
+        self::assertSame(['acquireExternalWorkerJobs', 'unacquireExternalWorkerJob:job-1'], $this->callSummary());
+    }
+
+    public function testDuplicateWithAnEmptyQueueStillFailsTheStart(): void
+    {
+        $runner = $this->runnerWithHandlers([
+            $this->handler([self::TOPIC], $this->completes()),
+            $this->handler([self::TOPIC], $this->completes()),
+        ]);
+
+        $this->expectException(\LogicException::class);
+        try {
+            $runner->run(self::WORKER, [self::TOPIC], once: true, idleSleepSeconds: 0);
+        } finally {
+            self::assertSame([], $this->callSummary());
+        }
+    }
+
+    public function testDuplicateOnAnUnrequestedTopicStopsAWorkerStartedWithAnotherTopic(): void
+    {
+        $this->batches = [$this->jobs(1)];
+        $runner = $this->runnerWithHandlers([
+            $this->handler(['other-topic'], $this->completes()),
+            $this->handler(['other-topic'], $this->completes()),
+            $this->handler([self::TOPIC], $this->completes()),
+        ]);
+
+        try {
+            $runner->run(self::WORKER, [self::TOPIC], once: true, idleSleepSeconds: 0);
+            self::fail('The duplicate on the unrequested topic was not reported.');
+        } catch (\LogicException $e) {
+            self::assertStringContainsString('"other-topic" is claimed by two handlers', $e->getMessage());
+        }
+
+        self::assertSame([], $this->callSummary());
+    }
+
+    public function testDuplicateIsReportedBeforeTheClientIsResolved(): void
+    {
+        $locator = (new \ReflectionClass(FlowableClientLocator::class))->newInstanceWithoutConstructor();
+        $registry = new ExternalWorkerHandlerRegistry([
+            $this->handler([self::TOPIC], $this->completes()),
+            $this->handler([self::TOPIC], $this->completes()),
+        ]);
+        $runner = new class($locator, $registry, new FlowableVariableMapper(), $this->log) extends ExternalWorkerRunner {
+            protected function resolveClient(?string $apiConfiguration): FlowableClientInterface
+            {
+                throw new \RuntimeException('The client was resolved before the wiring check.');
+            }
+        };
+
+        $this->expectException(\LogicException::class);
+        $runner->run(self::WORKER, [self::TOPIC], once: true, idleSleepSeconds: 0);
     }
 
     // --- Held job ids ---
