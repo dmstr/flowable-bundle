@@ -19,7 +19,7 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  *
  * Conservative timeouts (connect/inactivity ~3s, total ~15s) keep a hung
  * engine from tying up PHP-FPM workers. Transport and HTTP failures are
- * translated into FlowableApiException (design D11).
+ * translated into FlowableApiException.
  *
  * A failure that becomes a 502 or 504 reaches the caller only as a generic
  * message with a correlation id; what the engine or the transport said
@@ -715,7 +715,7 @@ final class FlowableClient implements FlowableClientInterface
      */
     private function multipartBody(array $fields, string $fileField, string $filename, string $content): array
     {
-        $boundary = 'za7flowable'.bin2hex(random_bytes(16));
+        $boundary = 'flowable'.bin2hex(random_bytes(16));
         $eol = "\r\n";
         $body = '';
 

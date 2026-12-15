@@ -2,6 +2,8 @@
 
 # Walkthrough: the `vacationRequest` process in the admin UI
 
+[Documentation index](README.md) · [Package README](../README.md)
+
 A step-by-step run through the classic Flowable **Vacation request** demo
 process using the API Platform Admin UI. It demonstrates the bundle's dynamic
 per-task form: the form shown before completing a user task is generated from
@@ -43,19 +45,18 @@ flowchart TD
   FlowProcessDefinition** as *Vacation request*).
 - You can sign in to the admin UI.
 
-> **Local-dev defaults** (docker compose): admin UI at `http://localhost:4401`,
-> Keycloak at `http://localhost:14405` (realm `demo`), Flowable REST at
-> `http://localhost:14408`. Sign-in user `za7-admin` / `test123` (realm role
-> `admin`, which the application's permission voter maps to the `flowable:*` permissions). Adjust to your environment.
+> The examples use `https://app.example.com` for the application. Sign in with
+> a user whose roles the application's permission voter maps to the
+> `flowable:*` permissions. Adjust to your environment.
 
 ## Steps
 
 ### 1. Sign in
 
-Open the admin UI and click **Anmelden mit IDP** / **Sign in**. Authenticate via
-Keycloak. Starting and completing tasks requires the permissions `flowable:process_start` and
+Open the admin UI and click **Sign in**. Authenticate with your identity
+provider. Starting and completing tasks requires the permissions `flowable:process_start` and
 `flowable:task_complete`, reading requires `flowable:read`; your application's permission
-voter maps them to roles (see the Security section of the README).
+voter maps them to roles (see [permissions.md](permissions.md)).
 
 ### 2. Open the process definition
 
@@ -151,16 +152,19 @@ are produced by the on-the-fly converter (no deployment `.schema.json`).
   ```bash
   curl --silent --request POST \
     --header "Authorization: Bearer $TOKEN" \
-    --header "Content-Type: application/json" \
+    --header "Content-Type: application/ld+json" \
     --data '{"variables":{"vacationApproved":"true"}}' \
-    "http://localhost:4401/api/flowable/tasks/<task-id>/complete"
+    "https://app.example.com/api/flowable/tasks/<task-id>/complete"
   ```
 
   or via the CLI mirror (acting user required, propagated as the actor):
 
   ```bash
   bin/console flowable:tasks:complete <task-id> \
-    --acting-user <za7-user-uuid> \
+    --acting-user <user-uuid> \
     --input '{"variables":{"vacationApproved":"true"}}'
   ```
+
+See also: [forms.md](forms.md), [permissions.md](permissions.md), [console-commands.md](console-commands.md)
+
 <!-- - revised 2026-12-02 (0.18.0: OpenAPI document per caller, read after login) -->

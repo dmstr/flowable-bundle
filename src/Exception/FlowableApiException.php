@@ -8,10 +8,10 @@ namespace Dmstr\Flowable\Exception;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
- * Maps Flowable engine / transport failures to za7 HTTP responses (RFC 7807).
+ * Maps Flowable engine / transport failures to HTTP responses (RFC 7807).
  *
  * Extends HttpException so API Platform renders it as application/problem+json
- * with the carried status code and headers. Mapping (see design D11):
+ * with the carried status code and headers. Mapping:
  *   - Flowable 404                  -> 404 Not Found
  *   - Flowable 400 (bad variable)   -> 422 Unprocessable Entity (first line of
  *                                      the engine message, at most

@@ -15,4 +15,4 @@ services:
     working_dir: /repo
     volumes:
       - .:/repo
-    command: sh -c "composer install --no-interaction --no-progress && vendor/bin/phpunit"
+    command: sh -c "composer install --no-interaction --no-progress && php -d memory_limit=-1 vendor/bin/phpunit"

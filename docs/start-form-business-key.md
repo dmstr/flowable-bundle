@@ -2,7 +2,9 @@
 
 # Start forms: the `x-businessKey` extension
 
-The `businessKey` of a process instance is a caller-side value: the client sends it in the `start` request body, the engine stores it verbatim (see [tenant-and-user.md](tenant-and-user.md) for what to put in it). BPMN itself cannot declare a business key, so without further help every UI has to hard-code the composition rule ("build `foo-<jahr>-<revierId>` from the form values") — per process, per client.
+[Documentation index](README.md) · [Package README](../README.md)
+
+The `businessKey` of a process instance is a caller-side value: the client sends it in the `start` request body, the engine stores it verbatim (see [tenant-and-user.md](tenant-and-user.md) for what to put in it). BPMN itself cannot declare a business key, so without further help every UI has to hard-code the composition rule ("build `order-<year>-<regionId>` from the form values") — per process, per client.
 
 The `x-businessKey` extension moves that rule into the **process deployment**: the authored start-form schema (`<formKey>.schema.json`, shipped in the same `.bar`/`.zip` as the BPMN, referenced via `flowable:formKey` on the `startEvent`) may carry a top-level `x-businessKey` object. `StartFormInputSchemaResolver` merges it over the default `businessKey` property of the start-operation envelope and strips it from the `variables` schema, so it configures the envelope field instead of becoming a form field.
 
@@ -13,17 +15,17 @@ The `x-businessKey` extension moves that rule into the **process deployment**: t
   "type": "object",
   "x-businessKey": {
     "title": "Business Key",
-    "description": "Composed live from the form values: foo-<jahr>-<revier-id>.",
+    "description": "Composed live from the form values: order-<year>-<region-id>.",
     "x-watch": {
-      "jahr": "#/variables/jahr",
-      "revierId": "#/variables/revierId"
+      "year": "#/variables/year",
+      "regionId": "#/variables/regionId"
     },
-    "x-template": "foo-{{ jahr.value }}-{{ revierId.value }}"
+    "x-template": "order-{{ year.value }}-{{ regionId.value }}"
   },
-  "required": ["revierId", "jahr"],
+  "required": ["regionId", "year"],
   "properties": {
-    "revierId": { "type": "string" },
-    "jahr": { "type": "integer" }
+    "regionId": { "type": "string" },
+    "year": { "type": "integer" }
   }
 }
 ```
@@ -36,10 +38,10 @@ The `x-businessKey` extension moves that rule into the **process deployment**: t
   "properties": {
     "businessKey": {
       "type": "string",
-      "description": "Composed live from the form values: foo-<jahr>-<revier-id>.",
+      "description": "Composed live from the form values: order-<year>-<region-id>.",
       "title": "Business Key",
-      "x-watch": { "jahr": "#/variables/jahr", "revierId": "#/variables/revierId" },
-      "x-template": "foo-{{ jahr.value }}-{{ revierId.value }}"
+      "x-watch": { "year": "#/variables/year", "regionId": "#/variables/regionId" },
+      "x-template": "order-{{ year.value }}-{{ regionId.value }}"
     },
     "variables": { "…": "the authored fields, x-businessKey removed" },
     "apiConfiguration": { "…": "unchanged" }
@@ -55,14 +57,16 @@ The `x-businessKey` extension moves that rule into the **process deployment**: t
 
 ## Jedison rendering
 
-The `x-watch` / `x-template` pair is native [Jedison](https://github.com/germanbisurgi/jedison) (≥ 1.x) behaviour, which hrzg/vue-za7-admin-ui uses to render the start modal:
+The `x-watch` / `x-template` pair is native [Jedison](https://github.com/germanbisurgi/jedison) (≥ 1.x) behaviour, so a Jedison-based admin UI renders the start form with it:
 
 - `x-watch` maps an alias to the instance path of another form field; each watched entry exposes `{ value, schema, properties }`.
 - `x-template` re-computes the field value on every change of a watched field. Placeholders are `{{ alias.value }}`; a fallback is available via `{{ alias.value || 'default' }}`.
 
-Caveat for IRI-reference fields (`format: iri-reference` + `x-collection`): the form value is the **IRI** (e.g. `/api/revier/12345`), so `{{ revierId.value }}` interpolates the full IRI, not the bare id — plain templates cannot extract substrings. If the key convention needs the bare id, either store the bare id as the field value (an `x-value-property`-aware editor) or accept the IRI in the key.
+Caveat for IRI-reference fields (`format: iri-reference` + `x-collection`): the form value is the **IRI** (e.g. `/api/region/12345`), so `{{ regionId.value }}` interpolates the full IRI, not the bare id — plain templates cannot extract substrings. If the key convention needs the bare id, either store the bare id as the field value (an `x-value-property`-aware editor) or accept the IRI in the key.
 
 ## Related
 
-- README section "start forms" — deployment layout (`flowable:formKey` + `<formKey>.schema.json` in one `.bar`/`.zip`).
-- [tenant-and-user.md](tenant-and-user.md) — what to put into `businessKey` and why it replaces `tenantId` as the correlation key in za7 stacks.
+- [forms.md](forms.md): deployment layout (`flowable:formKey` and `<formKey>.schema.json` in one `.bar`/`.zip`).
+- [tenant-and-user.md](tenant-and-user.md): what to put into `businessKey` and why it replaces `tenantId` as the correlation key when every customer has its own engine.
+
+See also: [forms.md](forms.md), [task-form-prefill.md](task-form-prefill.md), [tenant-and-user.md](tenant-and-user.md)

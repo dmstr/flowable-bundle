@@ -20,7 +20,7 @@ use Dmstr\Flowable\ApiResource\FlowExternalWorkerJob;
  * for POST /decisions/execute. An empty `acquired` means the topic had no work.
  *
  * No `triggeredBy` actor variable is set here: the actor of a worker operation
- * is the worker, not a za7 user. The audit log records both.
+ * is the worker, not an app user. The audit log records both.
  *
  * @implements ProcessorInterface<mixed, FlowExternalWorkerJob>
  */

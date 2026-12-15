@@ -21,7 +21,7 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Contracts\Service\Attribute\Required;
 
 /**
- * Shared concerns for the synchronous Flowable write processors (design D8):
+ * Shared concerns for the synchronous Flowable write processors:
  * raw-body access, client resolution (explicit apiConfiguration from query or
  * body, else implicit), bundle-local schema paths, and variable mapping.
  *
@@ -309,7 +309,7 @@ abstract class AbstractFlowableProcessor
      *
      * Flowable 7.2 REST ignores a body startUserId on the runtime start
      * endpoint (it derives the start user from the authenticated REST user),
-     * so the za7 actor is recorded as a process variable instead — the
+     * so the acting user is recorded as a process variable instead — the
      * fallback anticipated in the design risk notes (verified 2026-06-16).
      *
      * @param array<string,mixed> $body

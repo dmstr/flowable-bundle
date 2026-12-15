@@ -1,6 +1,6 @@
 {
     "name": "dmstr/flowable-bundle",
-    "description": "Flowable BPMN engine pass-through resources, HTTP client and CLI for API Platform / Symfony.",
+    "description": "Flowable REST engine (BPMN, DMN, event registry) as API Platform pass-through resources for Symfony, with HTTP client, external worker, MCP tools, process deployment and instance migration CLI.",
     "type": "symfony-bundle",
     "license": "MIT",
     "keywords": [
@@ -34,6 +34,7 @@
         "symfony/http-client": "^7.0",
         "symfony/http-foundation": "^7.0",
         "symfony/http-kernel": "^7.0",
+        "symfony/monolog-bundle": "^3.10 || ^4.0",
         "symfony/object-mapper": "^7.0",
         "symfony/security-bundle": "^7.0",
         "symfony/serializer": "^7.0",

@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://za7.example.com/schemas/flow-process-instance-create-input.json",
+  "$id": "urn:dmstr:flowable:schema:flow-process-instance-create-input",
   "title": "flow_process_instance_create input",
   "description": "Input for starting a process instance by definition key or id.",
   "type": "object",

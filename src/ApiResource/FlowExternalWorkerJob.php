@@ -36,7 +36,7 @@ use Symfony\Component\Serializer\Annotation\Groups;
  *
  * Reading requires `flowable:read`; every worker operation requires
  * `flowable:worker`. Note that the actor of these operations is the *worker*,
- * not a za7 user, so no `triggeredBy` variable is injected — the worker id in
+ * not an app user, so no `triggeredBy` variable is injected — the worker id in
  * the request body is the identity that matters to the engine.
  *
  * For a worker written in PHP, prefer the generic runner
