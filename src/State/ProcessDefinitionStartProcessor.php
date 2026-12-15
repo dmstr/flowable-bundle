@@ -7,6 +7,7 @@ namespace Dmstr\Flowable\State;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use Dmstr\Flowable\Schema\StartFormInputSchemaResolver;
 use Dmstr\Flowable\ApiResource\FlowProcessInstance;
 
 /**
@@ -22,9 +23,11 @@ final class ProcessDefinitionStartProcessor extends AbstractFlowableProcessor im
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): FlowProcessInstance
     {
         $body = $this->validatedBody($context);
+        $definitionId = (string) ($uriVariables['id'] ?? '');
+        $this->validateFormInput(StartFormInputSchemaResolver::OPERATION, $definitionId, $body, $context);
         $client = $this->client($body, $context);
 
-        $payload = ['processDefinitionId' => (string) ($uriVariables['id'] ?? '')];
+        $payload = ['processDefinitionId' => $definitionId];
         if (isset($body['businessKey'])) {
             $payload['businessKey'] = $body['businessKey'];
         }

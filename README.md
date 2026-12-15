@@ -8,7 +8,7 @@ Exposes a remote [Flowable](https://www.flowable.com/) REST engine, with its BPM
 
 ## Installation
 
-Requirements: PHP >= 8.5, Symfony 7 with SecurityBundle, MonologBundle, ExpressionLanguage and ObjectMapper, API Platform >= 4.3.18 (earlier releases do not enforce `security` on MCP tools), Doctrine ORM 3, [dmstr/api-configuration-bundle](https://github.com/dmstr/api-configuration-bundle) ^0.9, [dmstr/api-platform-utils-bundle](https://github.com/dmstr/api-platform-utils-bundle) ^0.11, [dmstr/openapi-json-schema-bundle](https://github.com/dmstr/openapi-json-schema-bundle) ^0.5 or ^0.6, and a reachable `flowable-rest` engine (>= 8.0.0 for the DMN resources). Optional: `ext-pcntl` for a graceful stop of the external worker, `ext-zip` to build `.bar` archives, `symfony/mcp-bundle` to serve the MCP tools.
+Requirements: PHP >= 8.5, Symfony 7 with SecurityBundle, MonologBundle, ExpressionLanguage and ObjectMapper, API Platform >= 4.3.18 (earlier releases do not enforce `security` on MCP tools), Doctrine ORM 3, [dmstr/api-configuration-bundle](https://github.com/dmstr/api-configuration-bundle) ^0.9, [dmstr/api-platform-utils-bundle](https://github.com/dmstr/api-platform-utils-bundle) ^0.11, [dmstr/openapi-json-schema-bundle](https://github.com/dmstr/openapi-json-schema-bundle) ^0.7, and a reachable `flowable-rest` engine (>= 8.0.0 for the DMN resources). Optional: `ext-pcntl` for a graceful stop of the external worker, `ext-zip` to build `.bar` archives, `symfony/mcp-bundle` to serve the MCP tools.
 
 ```bash
 composer require dmstr/flowable-bundle
@@ -100,6 +100,7 @@ bin/console flowable:tasks:complete <task-id> -u <user-uuid> --input '{"variable
 - Pass-through resources for deployments, definitions, instances, tasks, executions and history, with pagination and filters ([docs/resources.md](docs/resources.md))
 - DMN evaluation and event registry, including events sent straight into an inbound channel ([docs/dmn-and-event-registry.md](docs/dmn-and-event-registry.md))
 - Runtime form schemas for start and task forms, with business key composition and prefill from process variables ([docs/forms.md](docs/forms.md))
+- Optional server-side validation of `complete` and `start` against the form schema (`forms.validate_input`, [docs/forms.md](docs/forms.md#validating-form-input))
 - External worker handlers by interface, with a poll loop that stops gracefully ([docs/external-worker.md](docs/external-worker.md))
 - Process bundle deployment once per change, with model versions and fingerprints ([docs/process-deployment.md](docs/process-deployment.md))
 - Migration of running instances along `ModelMigration` classes, with dry run and repair ([docs/instance-migration.md](docs/instance-migration.md))

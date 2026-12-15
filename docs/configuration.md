@@ -58,6 +58,8 @@ dmstr_flowable:
         read: false   # publish tools with readOnlyHint: true
         write: false  # publish every other tool
         deploy: false # also publish the deploy tools; needs write
+    forms:
+        validate_input: false # validate complete and start against the form schema
     process_bundle:
         marker_resource: deployment-checksum.txt
 ```
@@ -67,6 +69,7 @@ dmstr_flowable:
 | `mcp.read` | `false` | publish the read-only MCP tools |
 | `mcp.write` | `false` | publish every tool without `readOnlyHint: true` |
 | `mcp.deploy` | `false` | also publish `flowable_deploy_bundle` and `flowable_dmn_deploy`; needs `mcp.write` |
+| `forms.validate_input` | `false` | validate the body of `POST /tasks/{id}/complete` and `POST /process_definitions/{id}/start`, and of their MCP tools, against the form schema the `input_schema` endpoints deliver; a violation is a 422, see [forms.md](forms.md#validating-form-input) |
 | `process_bundle.marker_resource` | `deployment-checksum.txt` | file name of the checksum marker inside the `.bar` of [`flowable:process:deploy`](process-deployment.md); a plain file name. Changing it makes the next deploy of every bundle count as changed. |
 
 What the switches do and why the deploy tools have their own one is described in [mcp-tools.md](mcp-tools.md#switches).
@@ -79,6 +82,7 @@ What the switches do and why the deploy tools have their own one is described in
 |---|---|
 | `dmstr_flowable.dir` | absolute directory of the installed bundle |
 | `dmstr_flowable.mcp.read`, `dmstr_flowable.mcp.write`, `dmstr_flowable.mcp.deploy` | the switches above |
+| `dmstr_flowable.forms.validate_input` | the form validation switch above |
 | `dmstr_flowable.process_bundle.marker_resource` | the marker file name above |
 
 ## Prepended configuration
