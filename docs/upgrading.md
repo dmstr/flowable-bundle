@@ -6,7 +6,7 @@
 
 Steps for the releases that need action. All other changes, and the full list of each breaking change, are in the [CHANGELOG](../CHANGELOG.md).
 
-## 0.21.x to the next release
+## 0.21.x to 0.22.0
 
 The `$id` of every schema the bundle ships moved from `https://za7.example.com/schemas/<name>.json` to `urn:dmstr:flowable:schema:<name>`: the operation input schemas under `src/ApiResource/`, which appear in the OpenAPI request bodies and the form-schema endpoints, and the `flowable` configuration schema `schema.json`. `<name>` is the former file name without `.json`, and everything else in the schemas is unchanged. The new ids are URNs, like those of the other dmstr bundles: they name a schema and are not meant to be fetched.
 

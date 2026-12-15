@@ -4,7 +4,7 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
-## [Unreleased]
+## [0.22.0] - 2026-12-15
 
 A worker whose handlers are wired wrongly now stops at its start instead of at its first job. Some starts that used to succeed now fail: this behaviour change is why the release is a minor.
 
