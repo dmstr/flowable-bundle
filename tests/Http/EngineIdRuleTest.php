@@ -16,26 +16,33 @@ use PHPUnit\Framework\Attributes\DataProvider;
 final class EngineIdRuleTest extends ApiTestCase
 {
     /**
-     * Ids as they arrive after URL decoding, with their path-encoded form.
+     * Ids as they arrive after URL decoding, with their path-encoded form,
+     * and whether the router may answer before the bundle does: newer
+     * symfony/routing releases match no route for a path segment that
+     * decodes to `.` or `..` (404), so the id rule is never asked.
      *
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, bool}>
      */
     public static function invalidPathIds(): iterable
     {
-        yield 'dot-dot' => ['%2e%2e'];
-        yield 'dot' => ['%2e'];
-        yield 'literal %2e%2e' => ['%252e%252e'];
-        yield 'unicode' => ['t%C3%A4sk'];
-        yield 'leading dot' => ['.abc'];
+        yield 'dot-dot' => ['%2e%2e', true];
+        yield 'dot' => ['%2e', true];
+        yield 'literal %2e%2e' => ['%252e%252e', false];
+        yield 'unicode' => ['t%C3%A4sk', false];
+        yield 'leading dot' => ['.abc', false];
     }
 
     #[DataProvider('invalidPathIds')]
-    public function testHttpRejectsAnInvalidIdWithoutEngineRequest(string $encodedId): void
+    public function testHttpRejectsAnInvalidIdWithoutEngineRequest(string $encodedId, bool $routerMayReject): void
     {
         $response = $this->requestAs('GET', self::FLOWABLE . '/tasks/' . $encodedId, [P::roleFor(P::READ)]);
 
-        self::assertSame(400, $response->getStatusCode(), (string) $response->getContent());
-        self::assertStringContainsString('Invalid Flowable id', (string) $response->getContent());
+        if ($routerMayReject && 404 === $response->getStatusCode()) {
+            self::assertStringContainsString('No route found', (string) $response->getContent());
+        } else {
+            self::assertSame(400, $response->getStatusCode(), (string) $response->getContent());
+            self::assertStringContainsString('Invalid Flowable id', (string) $response->getContent());
+        }
         self::assertSame([], $this->engine()->requests, 'a rejected id reached the engine');
     }
 
