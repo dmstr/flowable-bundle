@@ -29,7 +29,7 @@ use Symfony\Component\Serializer\Annotation\Groups;
  *
  * Reading requires `flowable:read`; create requires `flowable:process_start`, delete requires
  * `flowable:process_delete`. The
- * acting za7 user (JWT sub) is propagated as startUserId / the startedBy
+ * acting app user (JWT sub) is propagated as startUserId / the startedBy
  * variable on create — never taken from client input. Advancing a waiting
  * branch is done on FlowExecution (POST /executions/{id}/trigger), because
  * Flowable triggers a child/leaf execution, not the process-instance execution.

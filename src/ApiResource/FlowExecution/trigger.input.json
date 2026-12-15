@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://za7.example.com/schemas/flow-execution-trigger-input.json",
+  "$id": "urn:dmstr:flowable:schema:flow-execution-trigger-input",
   "title": "flow_execution_trigger input",
   "description": "Input for triggering a waiting execution.",
   "type": "object",

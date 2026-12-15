@@ -8,8 +8,6 @@ All notable changes to this bundle. The format follows [Keep a Changelog](https:
 
 Makes `validateProcessInstanceMigration()` fail closed ([#45](https://github.com/dmstr/flowable-bundle/issues/45)): an answer that is not a validation result no longer reads as "can be migrated". A caller that relied on an empty or unreadable answer returning an empty list now gets an exception.
 
-A worker whose handlers are wired wrongly now stops at its start instead of at its first job. Some starts that used to succeed now fail: this behaviour change is why the release is a minor.
-
 ### Changed
 
 - **`validateProcessInstanceMigration()`** throws a `FlowableApiException` (502 `Flowable answered with an unusable response (correlation id: <id>).`; the status and a body excerpt go to the `flowable` log, as for any bad engine answer) when the answer carries no `validationMessages` JSON array of strings: an empty body, a body that is not JSON, a JSON object without the key (e.g. `{"valid": false}`), a `validationMessages` that is no array (a string, `null`, an object such as `{}`), an entry that is no string. Before, the first three and `null` returned an empty list ("can be migrated"), `"oops"` returned `["oops"]`, `{"valid": false}` one generic message and a structured entry a JSON string. `{"validationMessages": []}` still means "can be migrated". New factory `FlowableApiException::unusableAnswer()`. The migration runner already catches a throwing validate and marks the instance as skipped with the message.
@@ -20,16 +18,34 @@ A worker whose handlers are wired wrongly now stops at its start instead of at i
 
 - The handling of `valid` in `validateProcessInstanceMigration()` (0.19.0 returned one generic message for `valid: false` without messages), and the conversion of non-string messages to JSON. At tag `flowable-8.0.0` the engine answers with `ProcessInstanceMigrationValidationResponse`, which has only `List<String> validationMessages` and sends neither `valid` nor `migrationValid`; this is read from the upstream source, not captured from an engine. `{"valid": false}` without a `validationMessages` key is now the 502 above; `{"validationMessages": [], "valid": false}` now returns an empty list (it returned one generic message), which an 8.0.0 engine never sends.
 
-### Fixed
-
-- **External worker: a topic claimed by two handlers is reported before the first acquire** (`ExternalWorkerRunner::run()`, `flowable:external-worker:run`) ([#38](https://github.com/dmstr/flowable-bundle/issues/38)). With an explicit `--topic`, the registry was first asked for a handler inside the poll loop, and only after an acquire that returned a job, so the `LogicException` came after a batch had been locked and then released again; a worker that never received a job never noticed. `run()` now asks the registry for the handlers before it resolves the client and acquires. The registry builds its map over all registered handlers, so a duplicate on any registered topic, requested or not, stops the worker at its start, and with an explicit `--topic` the tagged handler iterator is now consumed at start (all handler services are instantiated, and an iterator that throws does so there). The start without `--topic` already failed before the first acquire.
-  - Starts that used to succeed and now fail with the `LogicException` (exit code 1 through the command): a duplicate on the requested topic with an empty queue, e.g. `--topic=orders --once` on a quiet topic (before: exit 0, `Processed 0 job(s).`); a duplicate on a topic that was not requested, with any queue state; a duplicate with `timeLimit: 0`, `maxJobs: 0` or a stop requested before `run()`.
-  - A topic without any handler is unchanged: it is still polled and its jobs are unacquired with `reason: "unhandled_topic"`.
-
 ### Development
 
 - `tests/Client/FlowableClientInstanceChangeTest.php`: `testValidateWithAnEmptyMessageListMeansCanBeMigrated`, `testValidateReturnsTheEngineMessagesAsTheyAre`, `testValidateWithoutAMessageListIsA502WithALoggedBodyExcerpt` (20 data sets, including `{}` and `{"0": "a"}` as `validationMessages`, a 204, scalars and entries that are numbers or `null`), `testTheLoggedExcerptOfAnUnusableAnswerIsBoundedTo2000Characters`, and data sets for a variable entry without `value`. `tests/Exception/FlowableApiExceptionTest.php` pins the message and the `X-Correlation-Id` header of `unusableAnswer()`; `tests/Migration/MigrationRunnerTest.php` that an instance whose validation throws is skipped and not migrated.
 - Not covered: the live round trip against `flowable-rest` ([#45](https://github.com/dmstr/flowable-bundle/issues/45), point 3), which would also confirm the response shape. A deployment configured to omit empty collections from its JSON would answer `{}` for a migratable instance and get the 502; only that capture settles whether that can happen.
+
+## [0.22.0] - 2026-12-15
+
+A worker whose handlers are wired wrongly now stops at its start instead of at its first job. Some starts that used to succeed now fail: this behaviour change is why the release is a minor.
+
+### Added
+
+- `Service\FormInputValidator::assertValid()`: the form check of `validate()` without the switch `dmstr_flowable.forms.validate_input`, for an application that validates at a place of its own: the original request body before it adds server-side variables the form does not name, or before a decorator of the processor writes. Such an application leaves the switch off, otherwise the bundle's processor checks the changed body again. `validate()` and the switch behave as before.
+
+### Changed
+
+- **Breaking:** the `$id` of every shipped schema (the operation input schemas under `src/ApiResource/` and `schema.json`) moved from `https://za7.example.com/schemas/` to `urn:dmstr:flowable:schema:<name>`, where `<name>` is the former file name without `.json`. See [docs/upgrading.md](docs/upgrading.md).
+- README restructured into Introduction, Installation, Configuration, Usage and Features; the details moved to `docs/` (configuration, permissions, resources, errors and audit, console commands, MCP tools, forms, DMN and event registry, external worker, process deployment, instance migration, PHP client, upgrading, development). The permission contract is described without depending on a specific platform.
+- The `--acting-user` help text, code comments and the multipart boundary no longer name an internal platform; example data in docs and comments is English.
+- The package description names the DMN engine, event registry, external worker, MCP tools, process deployment and instance migration.
+
+### Fixed
+
+- `symfony/monolog-bundle` is a runtime requirement: `config/services.yaml` binds the audit and error logger to `monolog.logger.flowable`, and without MonologBundle the container build failed.
+- The `base_url` example in the README ended with `/service`, which made every process engine call go to `/service/service/...`; it is the root of the `flowable-rest` web app.
+- `docker compose run --rm php` runs PHPUnit with `memory_limit=-1`; with the image default of 128M the suite ran out of memory.
+- **External worker: a topic claimed by two handlers is reported before the first acquire** (`ExternalWorkerRunner::run()`, `flowable:external-worker:run`) ([#38](https://github.com/dmstr/flowable-bundle/issues/38)). With an explicit `--topic`, the registry was first asked for a handler inside the poll loop, and only after an acquire that returned a job, so the `LogicException` came after a batch had been locked and then released again; a worker that never received a job never noticed. `run()` now asks the registry for the handlers before it resolves the client and acquires. The registry builds its map over all registered handlers, so a duplicate on any registered topic, requested or not, stops the worker at its start, and with an explicit `--topic` the tagged handler iterator is now consumed at start (all handler services are instantiated, and an iterator that throws does so there). The start without `--topic` already failed before the first acquire.
+  - Starts that used to succeed and now fail with the `LogicException` (exit code 1 through the command): a duplicate on the requested topic with an empty queue, e.g. `--topic=orders --once` on a quiet topic (before: exit 0, `Processed 0 job(s).`); a duplicate on a topic that was not requested, with any queue state; a duplicate with `timeLimit: 0`, `maxJobs: 0` or a stop requested before `run()`.
+  - A topic without any handler is unchanged: it is still polled and its jobs are unacquired with `reason: "unhandled_topic"`.
 
 ## [0.21.0] - 2026-12-15
 
@@ -365,7 +381,8 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 
 - `symfony/yaml` is required; `symfony/mcp-bundle` and `mcp/sdk` are suggested.
 
-[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.21.0...HEAD
+[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.22.0...HEAD
+[0.22.0]: https://github.com/dmstr/flowable-bundle/compare/0.21.0...0.22.0
 [0.21.0]: https://github.com/dmstr/flowable-bundle/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/dmstr/flowable-bundle/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/dmstr/flowable-bundle/compare/0.18.0...0.19.0
@@ -382,11 +399,3 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 [0.9.0]: https://github.com/dmstr/flowable-bundle/compare/0.9.0-beta2...0.9.0
 [0.9.0-beta2]: https://github.com/dmstr/flowable-bundle/compare/0.9.0-beta1...0.9.0-beta2
 [0.9.0-beta1]: https://github.com/dmstr/flowable-bundle/compare/0.8.0...0.9.0-beta1
-
-<!-- - revised 2026-10-09 (0.9.0-beta2) -->
-<!-- - revised 2026-11-26 (0.13.0) -->
-<!-- - revised 2026-11-26 (0.14.0) -->
-<!-- - revised 2026-11-26 (0.15.0) -->
-<!-- - revised 2026-11-27 (0.16.0) -->
-<!-- - revised 2026-11-28 (release 0.17.0) -->
-<!-- - revised 2026-12-02 (release 0.18.0) -->

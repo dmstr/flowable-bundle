@@ -12,7 +12,7 @@ use Dmstr\OpenApiJsonSchema\Interface\SchemaProviderInterface;
  * ApiConfiguration schema (anyOf) maintained by the SchemaRegistry.
  *
  * This is intentionally NOT an ApiExtensionInterface: that contract's
- * createClient() must return a za7-domain ApiClientInterface (getProjects(),
+ * createClient() must return a project-domain ApiClientInterface (getProjects(),
  * getTodos(), ...), which is meaningless for a workflow engine. Flowable
  * clients are resolved by FlowableClientLocator instead, so only the schema
  * needs to be registered here.

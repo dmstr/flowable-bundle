@@ -10,7 +10,7 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 /**
  * Maps request variables to the Flowable variable format [{name,value,type}].
  *
- * Two input shapes are accepted (design D9, decision 2026-06-16):
+ * Two input shapes are accepted:
  *   - explicit list: [{ "name": "x", "value": 1, "type": "long" }, ...]
  *     — the type is honoured (supports date/long that shorthand cannot express);
  *   - shorthand map: { "x": 1, "approved": true }

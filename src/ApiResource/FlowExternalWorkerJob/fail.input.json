@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://za7.example.com/schemas/flow-external-worker-job-fail-input.json",
+  "$id": "urn:dmstr:flowable:schema:flow-external-worker-job-fail-input",
   "title": "flow_external_worker_job_fail input",
   "description": "Input for reporting an acquired external worker job as failed. The ENGINE owns what happens next: it decrements the retries and re-schedules the job, or dead-letters it once they are used up. Use unacquire instead when the worker simply cannot do the work — failing spends a retry.",
   "type": "object",

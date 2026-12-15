@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * Shared concerns for the Flowable read providers: per-request client
  * resolution, translation of API Platform pagination/filter parameters to the
  * Flowable start/size query, and loss-free mapping of the Flowable list
- * envelope onto a TraversablePaginator (design D9).
+ * envelope onto a TraversablePaginator.
  *
  * Every helper takes the operation $context: when the operation runs as an MCP
  * tool, parameters come from $context['mcp_data'] instead of the query string

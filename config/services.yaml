@@ -92,7 +92,7 @@ services:
     # Flowable operation input schemas live next to the ApiResource classes
     # (e.g. ApiResource/FlowTask/complete.input.json). Register a file resolver
     # rooted there and tag it into the input-schema chain so these operations
-    # get a real OpenAPI requestBody — the App-root resolver in za7-core cannot
+    # get a real OpenAPI requestBody — an application-root resolver cannot
     # see this directory. Higher priority than the App resolver (they never
     # collide; flow_* operations resolve only here). The file lookup is the
     # dependency's OperationInputSchemaResolver; InputSchemaFileResolver loads

@@ -13,7 +13,7 @@ use ApiPlatform\State\ProcessorInterface;
  * (POST /external_worker_jobs/{id}/complete).
  *
  * Variables are mapped with the plain variable mapper, NOT variablesWithActor():
- * the actor of a worker operation is the worker id from the body, not a za7
+ * the actor of a worker operation is the worker id from the body, not an app
  * user, so injecting a `triggeredBy` process variable would be misleading.
  *
  * @implements ProcessorInterface<mixed, null>

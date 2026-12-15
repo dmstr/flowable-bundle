@@ -88,8 +88,8 @@ final class StartFormInputSchemaResolver implements InputSchemaResolverInterface
      * `x-watch`/`x-template` pair composing the key live from form variables:
      *
      *   "x-businessKey": {
-     *     "x-watch": { "jahr": "#/variables/jahr" },
-     *     "x-template": "foo-{{ jahr.value }}"
+     *     "x-watch": { "year": "#/variables/year" },
+     *     "x-template": "order-{{ year.value }}"
      *   }
      *
      * The extension is merged over the default `businessKey` definition and

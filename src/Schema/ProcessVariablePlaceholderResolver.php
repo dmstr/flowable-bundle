@@ -12,10 +12,10 @@ namespace Dmstr\Flowable\Schema;
  * Only bare-identifier tokens — `{{ name }}` where `name` matches
  * `[A-Za-z_][A-Za-z0-9_]*` and is a key in the supplied variable map — are
  * replaced. This is what lets a dynamic collection filter such as
- *   "x-collection": "/api/user?rolle=aussendienst_{{ kreisnummer }}"
- * arrive at the client already resolved (…aussendienst_115).
+ *   "x-collection": "/api/users?role=field_service_{{ districtNumber }}"
+ * arrive at the client already resolved (…field_service_115).
  *
- * Dotted tokens like `{{ jahr.value }}` (Jedison's client-side
+ * Dotted tokens like `{{ year.value }}` (Jedison's client-side
  * `x-watch`/`x-template` mechanism, resolved live from sibling form fields)
  * do NOT match and are deliberately left untouched — the two placeholder
  * mechanisms are separated by concern: instance context is resolved here on

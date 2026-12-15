@@ -11,7 +11,7 @@ use Dmstr\Flowable\Schema\TaskFormInputSchemaResolver;
 
 /**
  * Completes a user task (POST /tasks/{id}/complete), recording the acting
- * user as the triggeredBy variable (design D7).
+ * user as the triggeredBy variable.
  *
  * @implements ProcessorInterface<mixed, null>
  */
