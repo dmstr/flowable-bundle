@@ -23,6 +23,21 @@ Makes `validateProcessInstanceMigration()` fail closed ([#45](https://github.com
 - `tests/Client/FlowableClientInstanceChangeTest.php`: `testValidateWithAnEmptyMessageListMeansCanBeMigrated`, `testValidateReturnsTheEngineMessagesAsTheyAre`, `testValidateWithoutAMessageListIsA502WithALoggedBodyExcerpt` (20 data sets, including `{}` and `{"0": "a"}` as `validationMessages`, a 204, scalars and entries that are numbers or `null`), `testTheLoggedExcerptOfAnUnusableAnswerIsBoundedTo2000Characters`, and data sets for a variable entry without `value`. `tests/Exception/FlowableApiExceptionTest.php` pins the message and the `X-Correlation-Id` header of `unusableAnswer()`; `tests/Migration/MigrationRunnerTest.php` that an instance whose validation throws is skipped and not migrated.
 - Not covered: the live round trip against `flowable-rest` ([#45](https://github.com/dmstr/flowable-bundle/issues/45), point 3), which would also confirm the response shape. A deployment configured to omit empty collections from its JSON would answer `{}` for a migratable instance and get the 502; only that capture settles whether that can happen.
 
+## [0.21.0] - 2026-12-15
+
+### Added
+
+- **`dmstr_flowable.forms.validate_input`** (default `false`): validates the body of `POST /tasks/{id}/complete` and `POST /process_definitions/{id}/start`, and of the MCP tools they serve, against the form schema the `input_schema` endpoints deliver, after the check against the static input file. A violation is a 422 and no call reaches the engine; a task or definition without a form is not affected. `variables` in the explicit list form are validated as the map `{name: value}`, a name given twice is a 422. Off, nothing changes. See "Validating form input" in the README.
+- `Service\FormInputValidator`, `AbstractFlowableProcessor::validateFormInput()` and `configurationSelector()`; `TaskFormInputSchemaResolver::OPERATION` and `StartFormInputSchemaResolver::OPERATION` are public.
+
+### Changed
+
+- Requires `dmstr/openapi-json-schema-bundle` `^0.7.0` (the resolution context of `InputSchemaValidator`); `^0.5.0` and `^0.6.0` are no longer allowed.
+
+### Development
+
+- `EngineIdRuleTest` accepts the router's 404 for a path id that decodes to `.` or `..`: newer symfony/routing releases match no route for such a segment, so the request ends before the bundle's id rule answers 400. Either way no request reaches the engine, which the test still asserts.
+
 ## [0.20.0] - 2026-12-10
 
 Adds a runner that migrates running process instances along the application's model migrations, with the command `flowable:process:migrate` ([#42](https://github.com/dmstr/flowable-bundle/issues/42)). It builds on the client calls of 0.19.0. Adds the model version file that labels each deployment, and a command that deploys a process bundle directory once per change. No existing behaviour changes.
@@ -342,7 +357,8 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 
 - `symfony/yaml` is required; `symfony/mcp-bundle` and `mcp/sdk` are suggested.
 
-[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.20.0...HEAD
+[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.21.0...HEAD
+[0.21.0]: https://github.com/dmstr/flowable-bundle/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/dmstr/flowable-bundle/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/dmstr/flowable-bundle/compare/0.18.0...0.19.0
 [0.18.0]: https://github.com/dmstr/flowable-bundle/compare/0.17.0...0.18.0

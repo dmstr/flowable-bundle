@@ -79,7 +79,7 @@ Without a selector, the bundle uses the only active configuration of type `flowa
 
 ### Bundle configuration
 
-The config root is `dmstr_flowable`. The `mcp` options switch the bundle's MCP tools (see [MCP tools](#mcp-tools)); all default to `false`, so an application that does not opt in serves no Flowable tool. `process_bundle.marker_resource` names the checksum file of [`flowable:process:deploy`](#deploying-a-process-bundle):
+The config root is `dmstr_flowable`. The `mcp` options switch the bundle's MCP tools (see [MCP tools](#mcp-tools)); all default to `false`, so an application that does not opt in serves no Flowable tool. `forms.validate_input` enforces the form schemas on the write path (see [Validating form input](#validating-form-input)), off by default. `process_bundle.marker_resource` names the checksum file of [`flowable:process:deploy`](#deploying-a-process-bundle):
 
 ```yaml
 # config/packages/dmstr_flowable.yaml
@@ -88,6 +88,8 @@ dmstr_flowable:
         read: true    # tools with readOnlyHint: true
         write: false  # every other tool
         deploy: false # the deploy tools, in addition to write
+    forms:
+        validate_input: false # default; true validates complete and start against the form schema
     process_bundle:
         marker_resource: deployment-checksum.txt # default
 ```
@@ -261,6 +263,16 @@ work exactly like task forms: put `flowable:formKey="<key>"` on the BPMN
 `startEvent` and ship `<key>.schema.json` in the same deployment (`.bar`/
 `.zip`); the resolved fields are wrapped in the `businessKey` / `variables` /
 `apiConfiguration` envelope of the `start` operation.
+
+### Validating form input
+
+By default `POST /tasks/{id}/complete` and `POST /process_definitions/{id}/start` (and the MCP tools they serve) check the body only against the static input file of the operation, which describes the envelope: any value passes as a variable, so the rules of a form (required fields, types, enums, bounds) hold only in the client that renders it. With `dmstr_flowable.forms.validate_input: true` the body is, after that check, also validated against the schema the matching `input_schema` endpoint delivers, resolved through the same chain. A violation is answered with 422 and no call reaches the engine.
+
+- A task or definition without a form is not affected: the static input file stays its only contract.
+- The form schema describes `variables` as a map. The explicit list `[{name, value, type}]` is validated as the map `{name: value}`, so both shapes stay usable and neither bypasses the form. The `type` of a list entry does not convert the value for the check (`"5"` with type `integer` is a string to the schema); a name given twice is a 422.
+- Variables the form does not name pass unless its schema says `additionalProperties: false`.
+- The schema must be valid for the server-side validator (`opis/json-schema`): a `$ref` has to resolve inside the delivered document. A schema that cannot be processed fails the request (500) instead of letting the input pass. An application that adds to the delivered schema (e.g. shared `$defs`) has to do so in the resolver chain, by decorating the form resolver, so the server validates what the client renders.
+- Each validated call costs the engine requests of the `input_schema` endpoint (form data, the schema resource, task or definition, variables when the schema uses placeholders).
 
 A start-form schema may carry a top-level `x-businessKey` object to customise
 the envelope's `businessKey` property — e.g. a Jedison `x-watch`/`x-template`

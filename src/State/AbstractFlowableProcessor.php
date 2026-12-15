@@ -11,12 +11,14 @@ use Dmstr\Flowable\Schema\InputSchemaPath;
 use Dmstr\Flowable\Service\ActingUserResolver;
 use Dmstr\Flowable\Service\FlowableAuditLogger;
 use Dmstr\Flowable\Service\FlowableVariableMapper;
+use Dmstr\Flowable\Service\FormInputValidator;
 use Dmstr\Flowable\Service\InputSchemaValidator;
 use Mcp\Schema\Request\CallToolRequest;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Contracts\Service\Attribute\Required;
 
 /**
  * Shared concerns for the synchronous Flowable write processors (design D8):
@@ -67,6 +69,9 @@ abstract class AbstractFlowableProcessor
     /** Built on first use from $flowableLogger, so the constructor stays as it is. */
     private ?FlowableAuditLogger $auditLogger = null;
 
+    /** Set by the container ({@see self::setFormInputValidator()}), so the constructor stays as it is. */
+    private ?FormInputValidator $formInput = null;
+
     public function __construct(
         protected readonly FlowableClientLocator $locator,
         protected readonly RequestStack $requestStack,
@@ -75,6 +80,32 @@ abstract class AbstractFlowableProcessor
         protected readonly ActingUserResolver $actingUser,
         protected readonly LoggerInterface $flowableLogger,
     ) {
+    }
+
+    #[Required]
+    public function setFormInputValidator(FormInputValidator $formInput): void
+    {
+        $this->formInput = $formInput;
+    }
+
+    /**
+     * Validate the body of this call against the form schema of the task or
+     * process definition $id, after {@see self::validatedBody()} accepted it
+     * against the static input file. Does nothing unless the application
+     * switched it on ({@see FormInputValidator}) and the form resolver of
+     * $operationName finds a form.
+     *
+     * @param array<string,mixed> $body the decoded, validated body
+     * @param array<string,mixed> $context operation context (MCP arguments)
+     */
+    protected function validateFormInput(string $operationName, string $id, array $body, array $context): void
+    {
+        $this->formInput?->validate(
+            $operationName,
+            $id,
+            $this->rawBody($context),
+            $this->configurationSelector($body, $context),
+        );
     }
 
     /**
@@ -151,12 +182,20 @@ abstract class AbstractFlowableProcessor
      */
     protected function client(array $body = [], array $context = []): FlowableClientInterface
     {
-        $id = self::configurationId($this->inputParam('apiConfiguration', $context));
-        if ($id === null) {
-            $id = self::configurationId($body['apiConfiguration'] ?? null);
-        }
+        return $this->locator->resolve($this->configurationSelector($body, $context));
+    }
 
-        return $this->locator->resolve($id);
+    /**
+     * The explicit apiConfiguration selector of this call (query string or
+     * MCP argument first, then the body), null for the implicit selection.
+     *
+     * @param array<string,mixed> $body decoded request body
+     * @param array<string,mixed> $context operation context (MCP arguments)
+     */
+    protected function configurationSelector(array $body = [], array $context = []): ?string
+    {
+        return self::configurationId($this->inputParam('apiConfiguration', $context))
+            ?? self::configurationId($body['apiConfiguration'] ?? null);
     }
 
     /**
