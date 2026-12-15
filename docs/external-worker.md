@@ -51,10 +51,11 @@ bin/console flowable:external-worker:run --topic=invoice-export --worker-id=work
 | `--sleep` | `5` | seconds to wait after an iteration that found no work |
 | `--api-configuration`, `-c` | the only active one | engine connection, see [configuration.md](configuration.md#selecting-a-configuration) |
 
-Two rules the runner enforces, both deliberate:
+Three rules the runner enforces, all deliberate:
 
 - A **handler that throws becomes a `fail`**: the engine owns backoff and dead-lettering, the worker adds no second retry policy.
 - A **topic without a handler is `unacquire`d, never failed**, because failing would spend a retry over an incomplete deployment.
+- A **topic claimed by two handlers stops the worker at its start**, before the first acquire, with a `LogicException` (exit code 1 through the command). This applies to every registered topic, also one that was not requested with `--topic`, and also with `--once`, `--max-jobs` or `--time-limit`.
 
 `lockDuration` and `retryTimeout` are **ISO-8601 durations** (`PT10M`), not numbers. A job which exhausted its retries disappears from `GET /external_worker_jobs` and is then only visible as `GET /jobs?kind=deadletter`, which is why the read-only `FlowJob` resource ships with this feature.
 
