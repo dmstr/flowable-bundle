@@ -5,6 +5,9 @@ declare(strict_types=1);
 
 namespace Dmstr\Flowable\Client;
 
+use Dmstr\Flowable\Exception\FlowableApiException;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+
 /**
  * Workflow-engine client contract.
  *
@@ -78,6 +81,10 @@ interface FlowableClientInterface
      *
      * @param array<string,mixed> $document
      * @return list<string> the engine's validation messages; empty when the instance can be migrated
+     * @throws FlowableApiException 502 when the answer carries no `validationMessages` list of strings
+     *         (empty body, not JSON, another shape): it is no validation result and never reads as "can be migrated";
+     *         404, 422, 502 and 504 as for every call
+     * @throws BadRequestHttpException when the instance id is no valid path segment
      */
     public function validateProcessInstanceMigration(string $processInstanceId, array $document): array;
 
@@ -98,7 +105,10 @@ interface FlowableClientInterface
      * derives it from the JSON value. An empty list sends nothing.
      *
      * @param list<array{name: string, type?: string, value: mixed}> $variables
-     * @throws \InvalidArgumentException when an entry has no name or a non-string type
+     * @throws \InvalidArgumentException when an entry has no name, no `value` key (an explicit null is
+     *         allowed) or a non-string type; nothing is sent then
+     * @throws BadRequestHttpException when the instance id is no valid path segment; nothing is sent then.
+     *         An empty list returns before the id is checked, so it throws nothing for any id.
      */
     public function setProcessInstanceVariables(string $processInstanceId, array $variables): void;
 

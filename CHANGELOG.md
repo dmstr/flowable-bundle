@@ -4,6 +4,25 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
+## [Unreleased]
+
+Makes `validateProcessInstanceMigration()` fail closed ([#45](https://github.com/dmstr/flowable-bundle/issues/45)): an answer that is not a validation result no longer reads as "can be migrated". A caller that relied on an empty or unreadable answer returning an empty list now gets an exception.
+
+### Changed
+
+- **`validateProcessInstanceMigration()`** throws a `FlowableApiException` (502 `Flowable answered with an unusable response (correlation id: <id>).`; the status and a body excerpt go to the `flowable` log, as for any bad engine answer) when the answer carries no `validationMessages` JSON array of strings: an empty body, a body that is not JSON, a JSON object without the key (e.g. `{"valid": false}`), a `validationMessages` that is no array (a string, `null`, an object such as `{}`), an entry that is no string. Before, the first three and `null` returned an empty list ("can be migrated"), `"oops"` returned `["oops"]`, `{"valid": false}` one generic message and a structured entry a JSON string. `{"validationMessages": []}` still means "can be migrated". New factory `FlowableApiException::unusableAnswer()`. The migration runner already catches a throwing validate and marks the instance as skipped with the message.
+- **`setProcessInstanceVariables()`** rejects an entry without a `value` key (`\InvalidArgumentException`), like an entry without a name; an explicit `null` stays valid. Before, a missing `value` was sent as `null`.
+- The docblocks of `validateProcessInstanceMigration()` and `setProcessInstanceVariables()` in `FlowableClientInterface` state which exception is thrown when: `FlowableApiException` for engine and transport failures, `BadRequestHttpException` for an invalid id, `\InvalidArgumentException` for an invalid variable entry (an empty list returns before the id is checked, as before). The exception types themselves are unchanged.
+
+### Removed
+
+- The handling of `valid` in `validateProcessInstanceMigration()` (0.19.0 returned one generic message for `valid: false` without messages), and the conversion of non-string messages to JSON. At tag `flowable-8.0.0` the engine answers with `ProcessInstanceMigrationValidationResponse`, which has only `List<String> validationMessages` and sends neither `valid` nor `migrationValid`; this is read from the upstream source, not captured from an engine. `{"valid": false}` without a `validationMessages` key is now the 502 above; `{"validationMessages": [], "valid": false}` now returns an empty list (it returned one generic message), which an 8.0.0 engine never sends.
+
+### Development
+
+- `tests/Client/FlowableClientInstanceChangeTest.php`: `testValidateWithAnEmptyMessageListMeansCanBeMigrated`, `testValidateReturnsTheEngineMessagesAsTheyAre`, `testValidateWithoutAMessageListIsA502WithALoggedBodyExcerpt` (20 data sets, including `{}` and `{"0": "a"}` as `validationMessages`, a 204, scalars and entries that are numbers or `null`), `testTheLoggedExcerptOfAnUnusableAnswerIsBoundedTo2000Characters`, and data sets for a variable entry without `value`. `tests/Exception/FlowableApiExceptionTest.php` pins the message and the `X-Correlation-Id` header of `unusableAnswer()`; `tests/Migration/MigrationRunnerTest.php` that an instance whose validation throws is skipped and not migrated.
+- Not covered: the live round trip against `flowable-rest` ([#45](https://github.com/dmstr/flowable-bundle/issues/45), point 3), which would also confirm the response shape. A deployment configured to omit empty collections from its JSON would answer `{}` for a migratable instance and get the 502; only that capture settles whether that can happen.
+
 ## [0.22.0] - 2026-12-15
 
 A worker whose handlers are wired wrongly now stops at its start instead of at its first job. Some starts that used to succeed now fail: this behaviour change is why the release is a minor.
@@ -362,7 +381,8 @@ Pre-release for integration testing against a Flowable engine in a consuming app
 
 - `symfony/yaml` is required; `symfony/mcp-bundle` and `mcp/sdk` are suggested.
 
-[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.21.0...HEAD
+[Unreleased]: https://github.com/dmstr/flowable-bundle/compare/0.22.0...HEAD
+[0.22.0]: https://github.com/dmstr/flowable-bundle/compare/0.21.0...0.22.0
 [0.21.0]: https://github.com/dmstr/flowable-bundle/compare/0.20.0...0.21.0
 [0.20.0]: https://github.com/dmstr/flowable-bundle/compare/0.19.0...0.20.0
 [0.19.0]: https://github.com/dmstr/flowable-bundle/compare/0.18.0...0.19.0

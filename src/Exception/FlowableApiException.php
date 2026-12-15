@@ -19,6 +19,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  *   - Flowable 401/403 (backend)    -> 502 Bad Gateway (credentials are ours, not the caller's)
  *   - timeout / connection refused  -> 504 Gateway Timeout
  *   - any other >= 400              -> 502 Bad Gateway
+ *   - 2xx with an unusable body     -> 502 Bad Gateway
  *
  * A 502 or 504 carries nothing from the engine (no body, no host, no URL, no
  * transport error text): its message is generic and names a correlation id
@@ -43,6 +44,7 @@ final class FlowableApiException extends HttpException
     public const string REJECTED = 'Flowable rejected the request.';
     public const string BACKEND_ERROR = 'Flowable backend error (correlation id: %s).';
     public const string UNREACHABLE = 'Flowable engine unreachable (correlation id: %s).';
+    public const string UNUSABLE_ANSWER = 'Flowable answered with an unusable response (correlation id: %s).';
 
     private ?string $correlationId = null;
 
@@ -68,6 +70,19 @@ final class FlowableApiException extends HttpException
     public static function unreachable(): self
     {
         return self::withCorrelationId(504, self::UNREACHABLE);
+    }
+
+    /**
+     * The engine answered 2xx, but the body is not the answer the caller
+     * needs (empty, not JSON, a field missing). A 502 like any other bad
+     * engine answer; {@see self::getUpstreamStatus()} is the 2xx status.
+     */
+    public static function unusableAnswer(int $upstreamStatus): self
+    {
+        $exception = self::withCorrelationId(502, self::UNUSABLE_ANSWER);
+        $exception->upstreamStatus = $upstreamStatus;
+
+        return $exception;
     }
 
     /**

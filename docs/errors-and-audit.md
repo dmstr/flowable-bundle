@@ -15,6 +15,7 @@ The bundle maps the engine's answer to the status of its own response and passes
 | 404 | 404 `Flowable resource not found.` |
 | 400 | 422 `Flowable rejected the request: <message>`, with the first line of the engine's error message (`message`, else `exception` of its error JSON), at most 200 characters (`...` appended when cut), or `Flowable rejected the request.` when it has none |
 | any other status of 400 or above, 401 and 403 included (the credentials are the bundle's, not the caller's) | 502 `Flowable backend error (correlation id: <id>).` |
+| a 2xx answer whose body is not the answer the call needs (`validateProcessInstanceMigration()` without a `validationMessages` list) | 502 `Flowable answered with an unusable response (correlation id: <id>).` |
 | timeout, refused connection, transport error while reading the body | 504 `Flowable engine unreachable (correlation id: <id>).` |
 
 Only an engine 400 becomes a 422. A 502 or 504 carries only that generic message with a random id of 16 hex characters. Over HTTP the id is also sent as the `X-Correlation-Id` response header; over MCP the message is the JSON-RPC error message, on the CLI the printed error.
@@ -28,7 +29,7 @@ Search the log for the id a user reports. A 404 or 422 hides nothing and is not 
 
 ### The engine's own status in PHP
 
-PHP code that decides by the engine's own status (e.g. a fallback when the engine is down) reads it from `FlowableApiException::getUpstreamStatus()`. It is for PHP code only and appears in no message, response, MCP error message or CLI output. For every exception built from an engine response it returns the status the engine answered with, unmapped, also behind a 404 or 422 (e.g. 503 or 504 behind a 502, 400 behind a 422, 404 behind a 404); for a transport error (the 504) it is `null`, so an engine that itself answers 504 (status 502, upstream status 504) can be told from a timeout (status 504, `null`). What counts as an outage is the consumer's decision. Do not write the value into a response: that would undo what this section describes.
+PHP code that decides by the engine's own status (e.g. a fallback when the engine is down) reads it from `FlowableApiException::getUpstreamStatus()`. It is for PHP code only and appears in no message, response, MCP error message or CLI output. For every exception built from an engine response it returns the status the engine answered with, unmapped, also behind a 404 or 422 (e.g. 503 or 504 behind a 502, 400 behind a 422, 404 behind a 404; for the 502 of an unusable answer it is the engine's status below 400, e.g. 200); for a transport error (the 504) it is `null`, so an engine that itself answers 504 (status 502, upstream status 504) can be told from a timeout (status 504, `null`). What counts as an outage is the consumer's decision. Do not write the value into a response: that would undo what this section describes.
 
 ## Audit
 

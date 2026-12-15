@@ -46,33 +46,81 @@ final class FlowableClientInstanceChangeTest extends TestCase
         self::assertSame(self::DOCUMENT, $this->requests[0]['body']);
     }
 
-    public function testValidateWithoutMessagesIsAnEmptyList(): void
+    public function testValidateWithAnEmptyMessageListMeansCanBeMigrated(): void
     {
-        self::assertSame([], $this->client(new MockResponse('{"validationMessages": [], "valid": true}'))
-            ->validateProcessInstanceMigration('pi-1', self::DOCUMENT));
-        self::assertSame([], $this->client(new MockResponse(''))
+        self::assertSame([], $this->client(new MockResponse('{"validationMessages": []}'))
             ->validateProcessInstanceMigration('pi-1', self::DOCUMENT));
     }
 
-    public function testValidateReturnsTheEngineMessagesAsStrings(): void
+    public function testValidateReturnsTheEngineMessagesAsTheyAre(): void
     {
-        $body = json_encode(['validationMessages' => [
-            'Activity review does not exist in the target definition',
-            ['message' => 'structured', 'activityId' => 'x'],
-        ]], \JSON_THROW_ON_ERROR);
+        $messages = ['Activity review does not exist in the target definition', 'Another finding'];
 
         self::assertSame(
-            ['Activity review does not exist in the target definition', '{"message":"structured","activityId":"x"}'],
-            $this->client(new MockResponse($body))->validateProcessInstanceMigration('pi-1', self::DOCUMENT),
+            $messages,
+            $this->client(new MockResponse(json_encode(['validationMessages' => $messages], \JSON_THROW_ON_ERROR)))
+                ->validateProcessInstanceMigration('pi-1', self::DOCUMENT),
         );
     }
 
-    public function testValidateInvalidWithoutMessageIsNoSuccess(): void
+    /** @return iterable<string, array{0: string, 1: int}> body and HTTP status of the engine's answer */
+    public static function unusableValidationAnswers(): iterable
     {
-        $messages = $this->client(new MockResponse('{"valid": false}'))
-            ->validateProcessInstanceMigration('pi-1', self::DOCUMENT);
+        yield 'empty body' => ['', 200];
+        yield 'whitespace body' => [" \n", 200];
+        yield '204 without body' => ['', 204];
+        yield 'not JSON' => ['<html>login</html>', 200];
+        yield 'JSON null' => ['null', 200];
+        yield 'JSON string' => ['"ok"', 200];
+        yield 'JSON number' => ['42', 200];
+        yield 'JSON list' => ['["a"]', 200];
+        yield 'empty object' => ['{}', 200];
+        yield 'generic stub body' => ['{"id":"stub"}', 200];
+        yield 'valid false without messages' => ['{"valid": false}', 200];
+        yield 'validationMessages is a string' => ['{"validationMessages": "oops"}', 200];
+        yield 'validationMessages is a number' => ['{"validationMessages": 0}', 200];
+        yield 'validationMessages is an object' => ['{"validationMessages": {"a": "b"}}', 200];
+        yield 'validationMessages is an empty object' => ['{"validationMessages": {}}', 200];
+        yield 'validationMessages is an object with key 0' => ['{"validationMessages": {"0": "a"}}', 200];
+        yield 'validationMessages is null' => ['{"validationMessages": null}', 200];
+        yield 'entry is an object' => ['{"validationMessages": [{"message": "structured"}]}', 200];
+        yield 'entry is a number' => ['{"validationMessages": ["a", 1]}', 200];
+        yield 'entry is null' => ['{"validationMessages": [null]}', 200];
+    }
 
-        self::assertCount(1, $messages);
+    #[DataProvider('unusableValidationAnswers')]
+    public function testValidateWithoutAMessageListIsA502WithALoggedBodyExcerpt(string $body, int $status): void
+    {
+        $logger = new RecordingLogger();
+        try {
+            $this->client(new MockResponse($body, ['http_code' => $status]), $logger)
+                ->validateProcessInstanceMigration('pi-1', self::DOCUMENT);
+            self::fail('No exception');
+        } catch (FlowableApiException $e) {
+            $id = (string) $e->getCorrelationId();
+            self::assertSame(502, $e->getStatusCode());
+            self::assertSame($status, $e->getUpstreamStatus());
+            self::assertMatchesRegularExpression('/\A[0-9a-f]{16}\z/', $id);
+            self::assertSame(sprintf(FlowableApiException::UNUSABLE_ANSWER, $id), $e->getMessage(), 'generic: nothing of the body');
+            $context = $logger->records()[0]['context'];
+            self::assertSame($id, $context['correlationId']);
+            self::assertSame($status, $context['upstreamStatus']);
+            self::assertSame($body, $context['body']);
+            self::assertSame(self::INSTANCE_URL . '/validate-migration', $context['url']);
+        }
+    }
+
+    public function testTheLoggedExcerptOfAnUnusableAnswerIsBoundedTo2000Characters(): void
+    {
+        $logger = new RecordingLogger();
+        try {
+            $this->client(new MockResponse(str_repeat('x', 5000)), $logger)
+                ->validateProcessInstanceMigration('pi-1', self::DOCUMENT);
+            self::fail('No exception');
+        } catch (FlowableApiException) {
+        }
+
+        self::assertSame(2000, \strlen($logger->records()[0]['context']['body']));
     }
 
     public function testMigrateSendsTheDocumentUnchanged(): void
@@ -87,7 +135,7 @@ final class FlowableClientInstanceChangeTest extends TestCase
 
     public function testMigrationCallsUseLongerTimeoutsThanTheDefault(): void
     {
-        $this->client(new MockResponse(''))->validateProcessInstanceMigration('pi-1', self::DOCUMENT);
+        $this->client(new MockResponse('{"validationMessages": []}'))->validateProcessInstanceMigration('pi-1', self::DOCUMENT);
         $this->client(new MockResponse(''))->migrateProcessInstance('pi-1', self::DOCUMENT);
         $this->client(new MockResponse(''))->deleteProcessInstance('pi-1');
 
@@ -104,6 +152,7 @@ final class FlowableClientInstanceChangeTest extends TestCase
             ['name' => 'dueOn', 'type' => 'date', 'value' => '2026-12-07T00:00:00.000+0000'],
             ['name' => 'lines', 'type' => 'json', 'value' => ['a', 'b']],
             ['name' => 'approved', 'value' => true],
+            ['name' => 'cleared', 'value' => null],
         ]);
 
         self::assertCount(1, $this->requests);
@@ -113,6 +162,7 @@ final class FlowableClientInstanceChangeTest extends TestCase
             ['name' => 'dueOn', 'value' => '2026-12-07T00:00:00.000+0000', 'type' => 'date'],
             ['name' => 'lines', 'value' => ['a', 'b'], 'type' => 'json'],
             ['name' => 'approved', 'value' => true],
+            ['name' => 'cleared', 'value' => null],
         ], $this->requests[0]['body'], 'the type is sent when given and left out otherwise');
     }
 
@@ -126,6 +176,8 @@ final class FlowableClientInstanceChangeTest extends TestCase
     /** @return iterable<string, array{0: list<mixed>}> */
     public static function invalidVariables(): iterable
     {
+        yield 'no value key' => [[['name' => 'a']]];
+        yield 'no value key next to a type' => [[['name' => 'a', 'type' => 'date']]];
         yield 'no name' => [[['value' => 1]]];
         yield 'empty name' => [[['name' => '', 'value' => 1]]];
         yield 'name not a string' => [[['name' => 5, 'value' => 1]]];

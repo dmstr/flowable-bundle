@@ -35,6 +35,7 @@ final class ProcessMigrateCommandTest extends ApiTestCase
             ])
             ->withResponse('dep-new/resourcedata/model-versions.json', [OrderProcessMigration::PROCESS => ['version' => OrderProcessMigration::TO]])
             ->failWith(404, TestFlowableEngine::errorBody('not found'), 'dep-old/resourcedata')
+            ->withResponse(self::INSTANCES . '/pi-1/validate-migration', ['validationMessages' => []], 'POST')
             ->withList(self::INSTANCES, [
                 ['id' => 'pi-1', 'businessKey' => 'order-1', 'processDefinitionId' => 'def-old', 'variables' => []],
             ]);
