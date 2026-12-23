@@ -4,6 +4,16 @@
 
 All notable changes to this bundle. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/) and come from the Git tags. Releases before 0.9.0 are described in the [GitHub releases](https://github.com/dmstr/flowable-bundle/releases).
 
+## [Unreleased]
+
+### Fixed
+
+- **`createDeployment()`, `createDmnDeployment()` and `createEventDeployment()`** wait up to 30 seconds for the engine's answer (60 seconds in total) instead of 3 (15). The engine sends nothing until it has parsed and stored the whole deployment, and the first upload to a freshly started engine also initialises its REST servlet; on a busy host this took longer than 3 seconds, and `flowable:process:deploy` or `POST /deployments` failed with a 504 although the engine was up. All other calls keep their timeouts.
+
+### Development
+
+- `tests/Client/FlowableClientDeploymentTimeoutTest.php` pins the timeouts of the three uploads and of a call with the defaults.
+
 ## [0.24.0] - 2026-12-21
 
 ### Changed
