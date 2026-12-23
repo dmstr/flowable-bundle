@@ -18,6 +18,8 @@ Use `--name` when more than one bundle deploys to the same engine. The name defa
 
 The command is made to run on every release. A checksum over all model files travels in the `.bar` (the file named by `dmstr_flowable.process_bundle.marker_resource`, default `deployment-checksum.txt`); when the newest deployment of that name has the same checksum, nothing is deployed, so unchanged models create no new definition version. A deployment without the checksum counts as changed. `--force` deploys anyway, `--dry-run` lists what would be deployed without contacting the engine. When the bundle has a version file that does not match its models, nothing is deployed. The deploy command checks fingerprints only, not missing migrations: run `flowable:process:versions <dir>` in CI before the deploy for that.
 
+The engine answers an upload only when it has parsed and stored the deployment. The client waits up to 30 seconds for that answer and 60 seconds in total, longer than for its other calls, because the first upload to a freshly started engine is slow.
+
 Every upload is audited (`deployment.upload`, `dmn.deployment.upload`, `event_deployment.upload`, via `cli`), see [errors-and-audit.md](errors-and-audit.md#audit).
 
 ### Generated resources

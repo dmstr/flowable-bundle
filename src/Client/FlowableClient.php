@@ -18,8 +18,9 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
  * HTTP implementation of the Flowable REST client.
  *
  * Conservative timeouts (connect/inactivity ~3s, total ~15s) keep a hung
- * engine from tying up PHP-FPM workers. Transport and HTTP failures are
- * translated into FlowableApiException.
+ * engine from tying up PHP-FPM workers; only the deployment and migration
+ * calls get more. Transport and HTTP failures are translated into
+ * FlowableApiException.
  *
  * A failure that becomes a 502 or 504 reaches the caller only as a generic
  * message with a correlation id; what the engine or the transport said
@@ -41,6 +42,15 @@ final class FlowableClient implements FlowableClientInterface
      */
     private const array MIGRATION_VALIDATE_TIMEOUTS = ['timeout' => 10.0, 'max_duration' => 60.0];
     private const array MIGRATION_TIMEOUTS = ['timeout' => 10.0, 'max_duration' => 120.0];
+
+    /**
+     * Timeouts of the deployment uploads (process, DMN, event registry). The
+     * engine sends nothing until it has parsed and stored the whole
+     * deployment, so the idle timeout covers all of that work. On a freshly
+     * started engine the first upload also initialises the REST servlet and
+     * takes longer than the default 3s.
+     */
+    private const array DEPLOYMENT_TIMEOUTS = ['timeout' => 30.0, 'max_duration' => 60.0];
 
     private readonly HttpClientInterface $http;
     private readonly string $baseUrl;
@@ -118,6 +128,7 @@ final class FlowableClient implements FlowableClientInterface
             '/service/repository/deployments',
             $body,
             ['Content-Type' => $contentType],
+            self::DEPLOYMENT_TIMEOUTS,
         ));
     }
 
@@ -374,6 +385,7 @@ final class FlowableClient implements FlowableClientInterface
             '/dmn-api/dmn-repository/deployments',
             $body,
             ['Content-Type' => $contentType],
+            self::DEPLOYMENT_TIMEOUTS,
         ));
     }
 
@@ -434,7 +446,7 @@ final class FlowableClient implements FlowableClientInterface
             $path .= '?'.http_build_query($query);
         }
 
-        return $this->decode($this->requestRaw('POST', $path, $body, ['Content-Type' => $contentType]));
+        return $this->decode($this->requestRaw('POST', $path, $body, ['Content-Type' => $contentType], self::DEPLOYMENT_TIMEOUTS));
     }
 
     public function deleteEventDeployment(string $id): void
@@ -683,11 +695,12 @@ final class FlowableClient implements FlowableClientInterface
      * Send a pre-encoded raw body (e.g. multipart) with explicit headers.
      *
      * @param array<string,string> $headers
+     * @param array{timeout?: float, max_duration?: float} $timeouts overrides of the client defaults
      */
-    private function requestRaw(string $method, string $path, string $body, array $headers): ResponseInterface
+    private function requestRaw(string $method, string $path, string $body, array $headers, array $timeouts = []): ResponseInterface
     {
         try {
-            $response = $this->http->request($method, $this->baseUrl.$path, [
+            $response = $this->http->request($method, $this->baseUrl.$path, $timeouts + [
                 'headers' => $headers,
                 'body' => $body,
             ]);
